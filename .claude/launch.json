@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "stackblade", "runtimeExecutable": "npx", "runtimeArgs": ["nuxt", "dev", "--port", "3190"], "port": 3190 }
+  ]
+}
