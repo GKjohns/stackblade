@@ -229,7 +229,8 @@ export class Renderer {
       }
     }
 
-    // ---- particles + numbers
+    // ---- ambient motes, particles + numbers
+    this.drawMotes(view, toScreen)
     this.drawParticles(sc.particles, toScreen)
     if (sc.s.damageNumbers) {
       for (const n of sc.numbers) {
@@ -328,15 +329,19 @@ export class Renderer {
             // depth bands with a narrow (~1px) world-anchored dither seam: no wide stripes to shimmer
             const b = BAYER4[(xi & 3) + (yi & 3) * 4]!
             const d = DEP[gi]! + (b - 7.5) * 2.2
-            v = d < 10 ? C.cyan : d < 50 ? C.sky : d < 205 ? C.blue : C.navy
+            const wob = Math.floor(Math.sin(yi * 0.21 + t * 2.2) * 1.5)
+            const r = wt[((xi + wob) & 127) + (((yi - flow) & 127) << 7)]!
+            // deep water: moving dark troughs that widen toward the channel centre (no static band)
+            const r2 = wt[(((xi >> 1) + 37) & 127) + (((((yi - flow) >> 2) + 53) & 127) << 7)]!
+            v = d < 10 ? C.cyan : d < 50 ? C.sky : C.blue
+            if (d > 120 && r2 < (d - 120) * 1.5 + (b - 7.5) * 3) v = C.navy
             // the sun-side (west) bank shades the water under it
             const shade = WSHADE[gi]!
             if (shade && (shade > 1 || b < 8)) v = v === C.cyan ? C.sky : v === C.sky ? C.blue : C.navy
-            // flow glints: short streaks along the current
-            const wob = Math.floor(Math.sin(yi * 0.21 + t * 2.2) * 1.5)
-            const r = wt[((xi + wob) & 127) + (((yi - flow) & 127) << 7)]!
-            if (r > 244 && d >= 10) v = d > 205 ? C.blue : d > 50 ? C.sky : C.cyan
+            // flow glints: short streaks along the current; foam flickers on the rim
+            if (r > 244 && d >= 10) v = v === C.navy ? C.blue : d > 50 ? C.sky : C.cyan
             if (r > 253 && d < 120 && !shade) v = C.white
+            if (d < 6 && r > 200 && !shade) v = C.white
           } else {
             v = G[gi]!
           }
@@ -494,12 +499,33 @@ export class Renderer {
       const hc = sc.hc
       const roll = a.state === 'roll'
       const body = this.heroModel(roll ? 0 : a.state === 'run' ? stepOf(a.walk) : 0, roll ? 3 : 0)
-      const spin = roll ? a.stateT / 0.4 * Math.PI * 2 : 0
+      if (roll) {
+        // dodge reads as a dash: tucked body hops low, two cool afterimages trail behind it
+        const k = Math.min(1, a.stateT / 0.4)
+        const rc = Math.cos(cam), rs = Math.sin(cam)
+        const fx = Math.cos(a.facing), fy = Math.sin(a.facing)
+        const ex = fx * rc + fy * rs, ey = (-fx * rs + fy * rc) * SQUASH
+        for (const g of [2, 1]) {
+          if (k < g * 0.12) continue
+          clearScratch(S)
+          renderPart(S, body, { ...common, flash: g === 2 ? C.blue : C.sky, angle: ang, ox: AX, oy: AY, zBase, squash: SQUASH })
+          this.blitScratch(AX, AY, sx - ex * g * 8, sy - ey * g * 8, true)
+        }
+        clearScratch(S)
+        zBase += Math.sin(k * Math.PI) * 4
+      }
+      const spin = 0
       // sword pivot orbits the body along the blade direction
       const bl = a.state === 'attack' || a.state === 'idle' || a.state === 'run' ? hc.bladeAngle : 1.2
       const handR = 5.5
       const bladeYaw = ang + bl // blade world angle = facing + bl
-      const hx = -Math.sin(bladeYaw) * handR, hy = Math.cos(bladeYaw) * handR
+      // grip: in the right glove at rest; swung out along the blade (arm extended) while attacking
+      let hx = -Math.sin(bladeYaw) * handR, hy = Math.cos(bladeYaw) * handR
+      if (a.state !== 'attack') {
+        const ca = Math.cos(ang), sa = Math.sin(ang)
+        hx = 5 * ca - 2 * sa
+        hy = 5 * sa + 2 * ca
+      }
       const swingZ = a.state === 'attack' ? 10 : 7
       const drawSword = !roll && a.state !== 'fall' && a.state !== 'dead'
       renderPart(S, body, { ...common, angle: ang + spin, ox: AX, oy: AY, zBase, squash: SQUASH })
@@ -578,6 +604,29 @@ export class Renderer {
           id[i] = edge > 0.72 ? C.white : edge > 0.35 ? C.cyan : C.sky
           ly[i] = 2
         }
+      }
+    }
+  }
+
+  // Pollen / firefly motes drifting in the air: a wrapping world-space window around the
+  // camera, so they parallax correctly under rotation. Pure render-side (no sim RNG).
+  private drawMotes(view: View, toScreen: (x: number, y: number) => { x: number, y: number }) {
+    const id = this.idx, ly = this.layer
+    const T = 240, t = view.time
+    for (let k = 0; k < 30; k++) {
+      const bx = hash2(k, 1, 77) * T, by = hash2(k, 2, 77) * T
+      const wx = view.cx - T / 2 + ((((bx + Math.sin(t * 0.3 + k) * 10 - view.cx) % T) + T) % T)
+      const wy = view.cy - T / 2 + ((((by + t * 3 + Math.cos(t * 0.23 + k * 2) * 8 - view.cy) % T) + T) % T)
+      const tw = Math.sin(t * (1.3 + hash2(k, 4, 77)) + k * 1.7)
+      if (tw < -0.1) continue
+      const q = toScreen(wx, wy)
+      const X = Math.round(q.x), Y = Math.round(q.y - 14 - hash2(k, 3, 77) * 22 - Math.sin(t * 0.8 + k) * 3)
+      if (X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1) continue
+      const i = Y * W + X
+      id[i] = tw > 0.6 ? C.cream : C.yellow
+      ly[i] = 1
+      if (tw > 0.85) {
+        id[i - 1] = id[i + 1] = id[i - W] = id[i + W] = C.gold
       }
     }
   }
