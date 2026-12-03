@@ -6,7 +6,7 @@ import { drawText, textWidth } from './font'
 import type { HeroCtl } from './hero'
 import { SWINGS } from './hero'
 import * as M from './models'
-import { C, DARKER, gradedPalette, LIGHTER, OUTLINE, TRANSPARENT } from './palette'
+import { C, DARKER, gradedPalette, LIGHTER, OUTLINE, SHADE, TRANSPARENT } from './palette'
 import { PK, type Particle } from './particles'
 import { BAYER4, hash2, vnoise } from './rng'
 import { clearScratch, makeScratch, outline, renderPart, SQUASH, type Sprite } from './stack'
@@ -223,7 +223,7 @@ export class Renderer {
         const e = this.baker.get(key, bucket, swayPh(p))
         const tall = p.type === 'oak' || p.type === 'birch' || p.type === 'pine' || p.type === 'bush' || p.type === 'rockB'
         const xray = tall && d.ry > hq.ry && this.overlapsHero(e.sprite, d.sx, d.sy)
-        this.blit(e.sprite, d.sx, d.sy, xray)
+        this.blit(e.sprite, d.sx, d.sy, xray, p.shade ?? 0)
       } else {
         this.drawActor(sc, d.actor!, d.sx, d.sy, ang, light, view)
       }
@@ -428,7 +428,7 @@ export class Renderer {
     }
   }
 
-  private blit(sp: Sprite, sx: number, sy: number, xray = false) {
+  private blit(sp: Sprite, sx: number, sy: number, xray = false, shade = 0) {
     const x0 = Math.round(sx - sp.ax), y0 = Math.round(sy - sp.ay)
     const id = this.idx, ly = this.layer
     const b = this.heroBox
@@ -443,7 +443,7 @@ export class Renderer {
         if (X < 0 || X >= W) continue
         if (xr && X >= b.x0 - 3 && X <= b.x1 + 3 && ((X + Y) & 1)) continue
         const i = Y * W + X
-        id[i] = v
+        id[i] = shade === 2 ? SHADE[SHADE[v]!]! : shade === 1 ? SHADE[v]! : v
         ly[i] = 1
       }
     }
@@ -537,6 +537,7 @@ export class Renderer {
       }
       if (clip) this.clipBelow(AY, a.z)
       outline(S, OUTLINE)
+      if (!flash) this.rimLight()
       const blink = sc.hc.iframes > 0 && a.state !== 'roll' && Math.floor(view.realTime * 20) % 2 === 0
       this.blitScratch(AX, AY, sx, sy, blink)
       if (sc.s.smear) this.drawSmear(sc, a, sx, sy, cam)
@@ -570,7 +571,20 @@ export class Renderer {
       // stunned: shake the stack a pixel
     }
     outline(S, OUTLINE)
+    if (!flash) this.rimLight()
     this.blitScratch(AX, AY, sx, sy, false)
+  }
+
+  // Sky rim: the top silhouette edge of an actor catches the light (one step lighter), which
+  // separates heads and shoulders from busy ground. Only true silhouette edges (outline above,
+  // empty space above that), so eyes and inner lines don't trigger it.
+  private rimLight() {
+    const S = this.scratch, w = S.w, px = S.px
+    for (let i = w * 2; i < px.length; i++) {
+      const v = px[i]!
+      if (v === TRANSPARENT || v === OUTLINE) continue
+      if (px[i - w] === OUTLINE && px[i - 2 * w] === TRANSPARENT) px[i] = LIGHTER[v]!
+    }
   }
 
   private clipBelow(ay: number, z: number) {
@@ -762,9 +776,11 @@ export class Renderer {
         let sh = su[(X + ((Y * 0.6) | 0)) % L]! * (1.15 - Y / H * 0.7)
         sh = sh + (BAYER4[(X & 3) + (Y & 3) * 4]! / 16 - 0.5) * 0.5
         const lvl = sh > 0.9 ? 2 : sh > 0.35 ? 1 : 0
-        out[o] = g[v]! * k + lvl * 13
-        out[o + 1] = g[v + 1]! * k + lvl * 10
-        out[o + 2] = g[v + 2]! * (k * 0.9 + 0.1) + lvl * 2
+        // multiplicative warm lift: bright surfaces glow, deep shade stays clean (no muddy wash)
+        const m = 1 + lvl * 0.09
+        out[o] = g[v]! * k * m + lvl * 4
+        out[o + 1] = g[v + 1]! * k * (1 + lvl * 0.075) + lvl * 3
+        out[o + 2] = g[v + 2]! * (k * 0.9 + 0.1) * (1 + lvl * 0.01)
       }
       out[o + 3] = 255
     }

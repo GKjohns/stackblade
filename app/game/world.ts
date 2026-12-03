@@ -22,6 +22,7 @@ export interface Prop {
   y: number
   r: number // collision radius (0 = none)
   phase: number // sway phase offset
+  shade?: number // 0 lit, 1-2 steps darker (deep forest)
 }
 
 export interface Stone { x: number, y: number, r: number }
@@ -285,6 +286,11 @@ export class World {
       }
     }
     for (const p of P) if (p.r > 0) this.solids.push({ x: p.x, y: p.y, r: p.r })
+    // deep-forest props sink into shade with distance past the clearing edge (with a little jitter)
+    for (const p of P) {
+      const d = Math.hypot(p.x - CX, p.y - CY) - ARENA_R + (hash2(Math.floor(p.x), Math.floor(p.y), 5) - 0.5) * 30
+      p.shade = d > 95 ? 2 : d > 35 ? 1 : 0
+    }
   }
 
   kindAt(x: number, y: number): Kind {

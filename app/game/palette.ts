@@ -31,6 +31,19 @@ export const LIGHTER = Uint8Array.from([
   17, 18, 19, 19, 19, 20, 21, 22, 23, 24, 29, 28, 29, 30, 2, 30
 ])
 
+// Forest-depth shade: one step darker but staying in-family (greens never turn orange).
+export const SHADE = Uint8Array.from(DARKER)
+SHADE[C.yellow] = C.greenL
+SHADE[C.greenL] = C.green
+SHADE[C.green] = C.greenD
+SHADE[C.greenD] = C.teal
+SHADE[C.teal] = C.ink
+SHADE[C.cream] = C.grey1
+SHADE[C.white] = C.grey1
+SHADE[C.gold] = C.green
+SHADE[C.red] = C.crimson
+SHADE[C.ink] = C.ink
+
 // Material ramps, dark → light. Index 0 of the material table is "empty".
 export interface Material { ramp: number[], emissive?: boolean, bias?: number }
 
@@ -43,7 +56,7 @@ export const MAT = {
 
 export const MATERIALS: Material[] = []
 MATERIALS[MAT.empty] = { ramp: [C.ink] }
-MATERIALS[MAT.leaf] = { ramp: [C.teal, C.greenD, C.green, C.greenL, C.yellow], bias: -0.12 }
+MATERIALS[MAT.leaf] = { ramp: [C.teal, C.greenD, C.green, C.greenL, C.yellow], bias: -0.17 }
 MATERIALS[MAT.leafB] = { ramp: [C.ink, C.teal, C.greenD, C.green, C.greenL], bias: 0.12 }
 MATERIALS[MAT.pine] = { ramp: [C.ink, C.teal, C.greenD, C.green, C.greenL], bias: 0.02 }
 MATERIALS[MAT.bark] = { ramp: [C.ink, C.brownD, C.brown, C.brownL], bias: 0.14 }
@@ -87,11 +100,17 @@ export function gradedPalette(): Uint8ClampedArray {
   const out = new Uint8ClampedArray(32 * 3)
   PAL_RGB.forEach(([r, g, b], i) => {
     const l = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    const Y = l * 255
+    // pull saturation in ~8% (12% on the brightest greens/yellows, which read acid)
+    const ds = i === C.greenL || i === C.yellow || i === C.cyan ? 0.14 : 0.08
+    r += (Y - r) * ds
+    g += (Y - g) * ds
+    b += (Y - b) * ds
     const sh = (1 - l) * (1 - l)
     const hi = l * l
-    out[i * 3] = r * 0.96 + sh * 6 + hi * 10
-    out[i * 3 + 1] = g * 0.97 + sh * 4 + hi * 5
-    out[i * 3 + 2] = b * 0.96 + sh * 16 - hi * 4
+    out[i * 3] = r * 0.96 + sh * 6 + hi * 12
+    out[i * 3 + 1] = g * 0.97 + sh * 5 + hi * 6
+    out[i * 3 + 2] = b * 0.95 + sh * 18 - hi * 8
   })
   return out
 }
