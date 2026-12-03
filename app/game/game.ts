@@ -16,7 +16,7 @@ const STEP = 1 / 60
 const ROT_TIME = 0.25
 
 const ENEMY_COLORS: Record<string, number[]> = {
-  slime: [C.pink, C.salmon, C.plum, C.skinL],
+  slime: [C.sky, C.cyan, C.blue, C.white],
   goblin: [C.rust, C.orange, C.plum, C.brownD],
   wolf: [C.grey3, C.grey2, C.navy, C.grey1],
   hero: [C.red, C.white, C.salmon]

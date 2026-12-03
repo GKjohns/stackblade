@@ -259,7 +259,7 @@ export function hero(step: number, crouch = 0): VoxelModel {
       }
     }
   }
-  const spikes: [number, number, number][] = [[c - 2, 8, 2], [c + 1.5, 7, 3], [c, 5, 2], [c - 3, 5, 1], [c + 3, 9, 1], [c, 10, 1]]
+  const spikes: [number, number, number][] = [[c - 2, 8, 1], [c + 1.5, 7, 1], [c, 5, 1], [c - 3, 5, 0], [c + 3, 9, 0]]
   for (const [x, y, hgt] of spikes) b.box(Math.round(x), y, hz + 4, Math.round(x), y, hz + 4 + hgt, MAT.hair)
   b.box(5, 12, hz + 1, 12, 13, hz + 1, MAT.hair) // fringe
   b.box(6, 13, hz, 6, 13, hz, MAT.hair)
@@ -290,90 +290,121 @@ export function sword(): VoxelModel {
   return b.build('sword', 3, 1.5)
 }
 
+// Slime: a squat glossy jelly dome (wider than tall), big eyes, specular highlight.
 export function slime(seed: number): VoxelModel {
-  const b = new VoxelBuilder(16, 16, 14)
-  const c = 7.5
-  b.ellipsoid(c, c, 0, 6.8, 6.8, 10.5, (x, y, z, d) => {
-    if (z < 0) return 0
-    return d < 0.35 ? MAT.slimeCore : MAT.slime
-  })
-  // glossy rim highlight cluster
-  b.speckle(MAT.slime, seed, 0.06)
-  // eyes on the front
-  for (const ex of [5, 10]) {
-    b.box(ex, 12, 4, ex, 13, 6, MAT.eyeW)
-    b.box(ex, 14, 5, ex, 14, 5, MAT.eyeW)
+  const b = new VoxelBuilder(19, 17, 9)
+  const c = 9, cy = 8
+  // squat dome, wider than deep, with a bulging base
+  b.ellipsoid(c, cy, 0, 8.6, 7.4, 8.6, (x, y, z) => z >= 0 ? MAT.slime : 0)
+  b.ellipsoid(c, cy, 1, 9, 7.8, 1.6, (x, y, z) => z >= 0 ? MAT.slime : 0)
+  b.speckle(MAT.slime, seed, 0.04)
+  // specular highlight: upper-left-front
+  b.box(5, 9, 6, 6, 10, 6, MAT.shine)
+  b.set(5, 8, 7, MAT.shine)
+  b.set(4, 11, 5, MAT.shine)
+  // big eyes on the front (+y)
+  for (const ex of [6, 11]) {
+    b.box(ex, 13, 3, ex + 1, 15, 5, MAT.eyeW)
+    b.set(ex + 1, 15, 5, MAT.shine)
   }
-  // a sprout on top
-  b.box(7, 7, 10, 8, 8, 11, MAT.grass)
-  b.box(9, 7, 12, 10, 8, 12, MAT.leaf)
-  b.box(5, 8, 12, 6, 9, 12, MAT.leaf)
+  b.box(8, 15, 2, 10, 15, 2, MAT.eyeW) // mouth
   return b.build(`slime${seed}`)
 }
 
+// Goblin: hunched, big-headed, long ears, glowing eyes, pointed plum hood, leather jerkin.
 export function goblin(step: number): VoxelModel {
-  const b = new VoxelBuilder(18, 14, 18)
-  const c = 8.5
-  const l = Math.round(step * 1.4)
-  b.box(6, 5 + l, 0, 7, 7 + l, 3, MAT.gobSkin)
-  b.box(10, 5 - l, 0, 11, 7 - l, 3, MAT.gobSkin)
-  b.box(6, 6 + l, 0, 7, 8 + l, 0, MAT.boot)
-  b.box(10, 6 - l, 0, 11, 8 - l, 0, MAT.boot)
-  // hunched body in a ragged plum tunic
-  b.ellipsoid(c, 6.5, 6.5, 3.8, 3.2, 3.6, MAT.gobCloth)
-  b.speckle(MAT.gobCloth, 4, 0.15)
-  b.box(5, 5, 4, 12, 8, 4, MAT.belt)
-  // arms
-  b.box(4, 6, 5, 4, 8, 8, MAT.gobSkin)
-  b.box(13, 6, 5, 13, 9, 8, MAT.gobSkin)
-  // head: big, forward, long ears
-  const hz = 12
-  b.ellipsoid(c, 7.8, hz, 3.6, 3.4, 3.2, MAT.gobSkin)
-  for (let k = 0; k < 4; k++) {
-    b.box(4 - k, 6, hz + Math.floor(k / 2), 4 - k, 7, hz + 1 + Math.floor(k / 2), MAT.gobSkin)
-    b.box(13 + k, 6, hz + Math.floor(k / 2), 13 + k, 7, hz + 1 + Math.floor(k / 2), MAT.gobSkin)
+  const b = new VoxelBuilder(22, 16, 24)
+  const c = 10.5
+  const l = Math.round(step * 1.6)
+  // legs + feet
+  b.box(7, 6 + l, 0, 8, 9 + l, 0, MAT.boot)
+  b.box(13, 6 - l, 0, 14, 9 - l, 0, MAT.boot)
+  b.box(7, 7 + l, 1, 8, 8 + l, 4, MAT.gobSkin)
+  b.box(13, 7 - l, 1, 14, 8 - l, 4, MAT.gobSkin)
+  // jerkin + ragged plum cloak over the shoulders
+  b.ellipsoid(c, 7.5, 7.5, 4.4, 3.6, 4, MAT.belt)
+  b.box(6, 4, 5, 15, 10, 5, MAT.boot)
+  for (let z = 6; z <= 12; z++) {
+    const spread = 5 - (z - 6) * 0.25
+    for (let x = Math.ceil(c - spread); x <= Math.floor(c + spread); x++) {
+      if (z === 6 && (x % 3 === 0)) continue
+      b.set(x, 3, z, MAT.gobCloth)
+      b.set(x, 4, z, MAT.gobCloth)
+    }
   }
-  b.box(6, 11, hz - 1, 6, 11, hz, MAT.eye)
-  b.box(11, 11, hz - 1, 11, 11, hz, MAT.eye)
-  b.box(8, 11, hz - 2, 9, 12, hz - 1, MAT.gobSkin) // nose
-  b.box(7, 4, hz + 3, 10, 9, hz + 3, MAT.gobCloth) // hood cap
+  // arms: left hangs, right (+x) forward to grip the club
+  b.box(5, 7, 6, 5, 9, 10, MAT.gobSkin)
+  b.box(4, 8, 5, 5, 9, 5, MAT.gobSkin)
+  b.box(16, 7, 7, 16, 11, 10, MAT.gobSkin)
+  b.box(16, 11, 6, 17, 12, 7, MAT.gobSkin)
+  // head: big, jutting forward
+  const hz = 15
+  b.ellipsoid(c, 9, hz, 4.4, 4, 3.8, MAT.gobSkin)
+  // long swept-back ears
+  for (let k = 0; k < 6; k++) {
+    const zz = hz + 1 + Math.floor(k / 3)
+    b.box(5 - k, 8 - Math.floor(k / 2), zz - 1, 5 - k, 8 - Math.floor(k / 2), zz, MAT.gobSkin)
+    b.box(16 + k, 8 - Math.floor(k / 2), zz - 1, 16 + k, 8 - Math.floor(k / 2), zz, MAT.gobSkin)
+  }
+  // hood: plum cap with a drooping point
+  b.ellipsoid(c, 8.4, hz + 2.4, 4.6, 4.2, 2.6, (x, y, z) => z >= hz + 2 ? MAT.gobCloth : 0)
+  b.box(10, 6, hz + 5, 11, 7, hz + 6, MAT.gobCloth)
+  b.box(10, 4, hz + 6, 10, 5, hz + 7, MAT.gobCloth)
+  // face: deep brow, glowing eyes, hooked nose, fanged grin
+  b.box(7, 12, hz + 1, 14, 13, hz + 1, MAT.gobCloth)
+  for (const ex of [8, 12]) {
+    b.box(ex, 13, hz - 1, ex + 1, 13, hz, MAT.eyeW)
+    b.box(ex, 14, hz - 1, ex + 1, 14, hz, MAT.eye)
+  }
+  b.box(10, 13, hz - 2, 11, 15, hz - 1, MAT.gobSkin)
+  b.box(8, 13, hz - 3, 13, 13, hz - 3, MAT.eyeW)
+  b.set(9, 13, hz - 3, MAT.fang)
+  b.set(12, 13, hz - 3, MAT.fang)
+  b.speckle(MAT.gobCloth, 4, 0.12)
   return b.build(`goblin${step}`)
 }
 
+// Club: knotted wooden cudgel with bone studs, length along local +y, pivot at the grip.
 export function club(): VoxelModel {
-  const b = new VoxelBuilder(6, 14, 4)
-  b.box(2, 0, 1, 3, 7, 2, MAT.wood)
-  b.ellipsoid(2.5, 10, 1.5, 2.6, 3.6, 2, MAT.wood)
-  b.set(0, 10, 2, MAT.fang)
-  b.set(5, 11, 2, MAT.fang)
-  b.speckle(MAT.wood, 2, 0.2)
-  return b.build('club', 2.5, 1)
+  const b = new VoxelBuilder(8, 17, 5)
+  b.box(3, 0, 1, 4, 8, 2, MAT.wood)
+  b.ellipsoid(3.5, 12, 2, 3.3, 4.6, 2.4, MAT.wood)
+  b.speckle(MAT.wood, 2, 0.25)
+  const studs: [number, number, number][] = [[0, 11, 2], [7, 12, 2], [3, 16, 2], [1, 14, 3], [6, 10, 3], [4, 12, 4]]
+  for (const [x, y, z] of studs) b.set(x, y, z, MAT.fang)
+  b.box(3, 0, 1, 4, 2, 2, MAT.belt) // wrapped grip
+  return b.build('club', 3.5, 1)
 }
 
+// Wolf: lean dark-slate body, pale cream ruff + muzzle, amber eyes, tall ears, brushy tail.
 export function wolf(step: number, crouch = 0): VoxelModel {
-  const b = new VoxelBuilder(14, 28, 14)
-  const c = 6.5
-  const l = Math.round(step * 1.8)
-  const bz = 7 - crouch
-  // legs
-  const legs: [number, number, number][] = [[4, 7, l], [8, 7, -l], [4, 18, -l], [8, 18, l]]
-  for (const [x, y, off] of legs) b.box(x, y + off, 0, x + 1, y + 1 + off, bz - 2, MAT.furD)
-  // body along y
-  b.ellipsoid(c, 13, bz, 3.8, 8.5, 3.2, (x, y, z) => z >= bz + 2 ? MAT.furD : MAT.fur)
-  b.speckle(MAT.fur, 3, 0.15)
-  // chest ruff
-  b.ellipsoid(c, 19, bz + 1, 3.6, 2.6, 3.4, MAT.fur)
-  // head + snout (front is +y)
-  b.ellipsoid(c, 22, bz + 3, 3, 2.8, 2.6, MAT.fur)
-  b.box(5, 24, bz + 1, 8, 26, bz + 2, MAT.fur)
-  b.box(6, 27, bz + 2, 7, 27, bz + 2, MAT.eyeW) // nose
-  b.box(5, 25, bz + 1, 8, 25, bz + 1, MAT.fang)
-  b.box(4, 23, bz + 4, 4, 23, bz + 4, MAT.eye)
-  b.box(9, 23, bz + 4, 9, 23, bz + 4, MAT.eye)
-  // ears
-  b.box(4, 21, bz + 5, 5, 21, bz + 7, MAT.furD)
-  b.box(8, 21, bz + 5, 9, 21, bz + 7, MAT.furD)
-  // tail
-  for (let t = 0; t < 6; t++) b.box(6, 4 - Math.floor(t / 2), bz + 1 + t, 7, 5 - Math.floor(t / 2), bz + 1 + t, t > 3 ? MAT.fur : MAT.furD)
+  const b = new VoxelBuilder(16, 32, 16)
+  const c = 7.5
+  const l = Math.round(step * 2)
+  const bz = 8 - crouch
+  const legs: [number, number, number][] = [[5, 9, l], [9, 9, -l], [5, 21, -l], [9, 21, l]]
+  for (const [x, y, off] of legs) {
+    b.box(x, y + off, 0, x + 1, y + 1 + off, bz - 2, MAT.furD)
+    b.box(x, y + 1 + off, 0, x + 1, y + 2 + off, 0, MAT.furD)
+  }
+  // body along y: dark saddle on top, lighter flanks
+  b.ellipsoid(c, 15, bz, 4, 9, 3.4, (x, y, z) => z >= bz + 2 ? MAT.furD : MAT.fur)
+  b.speckle(MAT.fur, 3, 0.12)
+  // cream ruff + chest
+  b.ellipsoid(c, 22, bz + 1, 3.9, 2.8, 3.6, (x, y, z) => z >= bz + 3 ? MAT.fur : MAT.ruff)
+  // head + muzzle (front is +y)
+  b.ellipsoid(c, 25, bz + 3.5, 3.2, 3, 2.8, MAT.fur)
+  b.box(6, 27, bz + 1, 9, 29, bz + 3, MAT.ruff)
+  b.box(7, 30, bz + 2, 8, 30, bz + 3, MAT.eyeW) // nose
+  b.box(6, 29, bz + 1, 9, 29, bz + 1, MAT.fang)
+  b.box(5, 27, bz + 4, 5, 27, bz + 5, MAT.eye)
+  b.box(10, 27, bz + 4, 10, 27, bz + 5, MAT.eye)
+  // tall ears
+  b.box(4, 24, bz + 6, 5, 25, bz + 8, MAT.furD)
+  b.box(10, 24, bz + 6, 11, 25, bz + 8, MAT.furD)
+  b.set(4, 24, bz + 9, MAT.furD)
+  b.set(11, 24, bz + 9, MAT.furD)
+  // brushy tail with a pale tip
+  for (let t = 0; t < 7; t++) b.box(7 - (t > 3 ? 1 : 0), 6 - Math.floor(t / 2), bz + t, 8 + (t > 2 && t < 6 ? 1 : 0), 7 - Math.floor(t / 2), bz + t, t > 5 ? MAT.ruff : MAT.furD)
   return b.build(`wolf${step}_${crouch}`)
 }

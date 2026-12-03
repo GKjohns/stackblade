@@ -124,7 +124,7 @@ export class World {
         const rim = Math.max(0, (r - 170) / 100)
         const sun = this.sunAt(x, y)
         const lo = fbm(x / 90, y / 90, seed + 11, 2)
-        const v = 0.42 + (lo - 0.5) * 0.3 - rim * 0.32 + sun * 0.42 + (b - 0.5) * (0.07 + sun * 0.3) - (pd < pw + 3 ? 0.05 : 0)
+        const v = 0.42 + (lo - 0.5) * 0.3 - rim * 0.32 + sun * 0.42 + (b - 0.5) * (0.07 + sun * 0.14) - (pd < pw + 3 ? 0.05 : 0)
         const tone = v > 0.84 ? 3 : v > 0.62 ? 2 : v > 0.2 ? 1 : 0
         const GR = [C.greenD, C.green, C.greenL, C.yellow]
         let g = tone === 3 ? (b < 0.75 ? C.greenL : C.yellow) : GR[tone]!

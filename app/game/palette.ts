@@ -38,7 +38,7 @@ export const MAT = {
   empty: 0, leaf: 1, leafB: 2, bark: 3, rock: 4, moss: 5, pine: 6, slime: 7, slimeCore: 8,
   gobSkin: 9, gobCloth: 10, wood: 11, fur: 12, furD: 13, eye: 14, tunic: 15, cape: 16,
   skin: 17, hair: 18, blade: 19, hilt: 20, boot: 21, grass: 22, grassB: 23, berry: 24,
-  stone: 25, mushroom: 26, stem: 27, eyeW: 28, belt: 29, petal: 30, petalB: 31, fang: 32, steel: 33, edge: 34
+  stone: 25, mushroom: 26, stem: 27, eyeW: 28, belt: 29, petal: 30, petalB: 31, fang: 32, steel: 33, edge: 34, shine: 35, ruff: 36
 } as const
 
 export const MATERIALS: Material[] = []
@@ -50,13 +50,13 @@ MATERIALS[MAT.bark] = { ramp: [C.ink, C.brownD, C.brown, C.brownL], bias: 0.14 }
 MATERIALS[MAT.rock] = { ramp: [C.navy, C.grey4, C.grey3, C.grey2, C.grey1], bias: 0.06 }
 MATERIALS[MAT.stone] = { ramp: [C.navy, C.grey4, C.grey3, C.grey2, C.grey1] }
 MATERIALS[MAT.moss] = { ramp: [C.teal, C.greenD, C.green, C.greenL] }
-MATERIALS[MAT.slime] = { ramp: [C.plum, C.pink, C.salmon, C.skinL] }
+MATERIALS[MAT.slime] = { ramp: [C.navy, C.blue, C.sky, C.cyan], bias: 0.02 }
 MATERIALS[MAT.slimeCore] = { ramp: [C.crimson, C.plum, C.pink] }
-MATERIALS[MAT.gobSkin] = { ramp: [C.brownD, C.rust, C.orange, C.tan], bias: 0.08 }
-MATERIALS[MAT.gobCloth] = { ramp: [C.navy, C.plum, C.pink, C.salmon], bias: 0.02 }
+MATERIALS[MAT.gobSkin] = { ramp: [C.brown, C.rust, C.orange, C.tan], bias: 0.12 }
+MATERIALS[MAT.gobCloth] = { ramp: [C.ink, C.plum, C.plum, C.pink], bias: 0.06 }
 MATERIALS[MAT.wood] = { ramp: [C.brownD, C.brown, C.brownL, C.skin] }
-MATERIALS[MAT.fur] = { ramp: [C.navy, C.grey4, C.grey3, C.grey2, C.grey1] }
-MATERIALS[MAT.furD] = { ramp: [C.ink, C.navy, C.grey4, C.grey3] }
+MATERIALS[MAT.fur] = { ramp: [C.ink, C.navy, C.grey4, C.grey3], bias: 0.04 }
+MATERIALS[MAT.furD] = { ramp: [C.ink, C.ink, C.navy, C.grey4] }
 MATERIALS[MAT.eye] = { ramp: [C.yellow], emissive: true }
 MATERIALS[MAT.eyeW] = { ramp: [C.ink], emissive: true }
 MATERIALS[MAT.tunic] = { ramp: [C.navy, C.blue, C.sky, C.cyan] }
@@ -77,6 +77,8 @@ MATERIALS[MAT.petalB] = { ramp: [C.plum, C.pink, C.salmon, C.skinL] }
 MATERIALS[MAT.fang] = { ramp: [C.grey1, C.white], emissive: true }
 MATERIALS[MAT.steel] = { ramp: [C.grey4, C.grey3, C.grey2, C.grey1, C.white], bias: 0.1 }
 MATERIALS[MAT.edge] = { ramp: [C.white], emissive: true }
+MATERIALS[MAT.shine] = { ramp: [C.white], emissive: true }
+MATERIALS[MAT.ruff] = { ramp: [C.tan, C.skinL, C.cream, C.white], bias: 0.05 }
 
 // Gentle colour grade: lift shadows toward teal/plum, warm the highlights a touch.
 export function gradedPalette(): Uint8ClampedArray {

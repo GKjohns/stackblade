@@ -209,6 +209,7 @@ export class Renderer {
 
     // ---- ground pass
     this.groundPass(sc.world, view, ox, oy, c, s)
+    this.drawTelegraphs(sc, view, ox, oy, c, s)
 
     // ---- stacks, back to front
     const hero = sc.hero
@@ -239,16 +240,6 @@ export class Renderer {
         drawText(this.idx, W, H, n.text, q.x - tw / 2 + n.dx * k, q.y - n.z - 22 - rise - pop, n.t > 0.5 && Math.floor(n.t * 20) % 2 ? C.grey1 : n.color, C.ink)
       }
     }
-    // telegraph marks
-    for (const e of sc.enemies) {
-      if (e.dead) continue
-      const tele = (e.type === 'goblin' && e.state === 'windup') || (e.type === 'wolf' && e.state === 'crouch') || (e.type === 'slime' && e.state === 'crouch')
-      if (tele) {
-        const q = toScreen(e.x, e.y)
-        drawText(this.idx, W, H, '!', q.x - 1, q.y - 28 - (e.type === 'slime' ? -6 : 0), C.yellow, C.ink)
-      }
-    }
-
     // ---- impact frame (two-tone) / reduced-flash tint
     if (feel.impactLeft > 0) {
       const id = this.idx, ly = this.layer
@@ -362,6 +353,75 @@ export class Renderer {
     }
   }
 
+  // Ground-plane danger markers: goblin swing wedge, wolf lunge lane, slime landing ring.
+  // The fill sweeps outward with windup progress; the rim is a crisp red/gold dash.
+  private drawTelegraphs(sc: Scene, view: View, ox: number, oy: number, c: number, s: number) {
+    const id = this.idx
+    const hero = sc.hero
+    for (const e of sc.enemies) {
+      if (e.dead) continue
+      let k = 0, kind = 0
+      if (e.type === 'goblin' && e.state === 'windup') { k = e.stateT / 0.45; kind = 1 }
+      else if (e.type === 'wolf' && e.state === 'crouch') { k = e.stateT / 0.38; kind = 2 }
+      else if (e.type === 'slime' && e.state === 'crouch') { k = e.stateT / 0.28; kind = 3 }
+      if (!kind) continue
+      k = Math.min(1, k)
+      const fx = Math.cos(e.facing), fy = Math.sin(e.facing)
+      let cx = e.x, cy = e.y, R = 27
+      if (kind === 2) { cx = e.x + fx * 38; cy = e.y + fy * 38; R = 42 }
+      if (kind === 3) {
+        const d = Math.hypot(hero.x - e.x, hero.y - e.y) || 1
+        const reach = Math.min(90, d * 2.2 + 20) * 0.5
+        cx = e.x + (hero.x - e.x) / d * reach
+        cy = e.y + (hero.y - e.y) / d * reach
+        R = 11
+      }
+      // screen bbox of the world circle (cx,cy,R)
+      const dx0 = cx - view.cx, dy0 = cy - view.cy
+      const scx = ox + dx0 * c + dy0 * s, scy = oy + (-dx0 * s + dy0 * c) * SQUASH
+      const X0 = Math.max(0, Math.floor(scx - R - 1)), X1 = Math.min(W - 1, Math.ceil(scx + R + 1))
+      const Y0 = Math.max(0, Math.floor(scy - R * SQUASH - 1)), Y1 = Math.min(H - 1, Math.ceil(scy + R * SQUASH + 1))
+      const pulse = Math.floor(view.time * 12) % 2
+      for (let Y = Y0; Y <= Y1; Y++) {
+        const ry = (Y + 0.5 - oy) / SQUASH
+        for (let X = X0; X <= X1; X++) {
+          const rx = X + 0.5 - ox
+          const wx = view.cx + rx * c - ry * s, wy = view.cy + rx * s + ry * c
+          // f: 0..1 normalised distance along the shape; edge: distance to the rim (world px)
+          let f = 2, edge = 99
+          if (kind === 1) {
+            const vx = wx - e.x, vy = wy - e.y
+            const d = Math.hypot(vx, vy)
+            const rel = Math.abs(Math.atan2(vx * fy - vy * fx, vx * fx + vy * fy))
+            if (d < R && rel < 1.3) {
+              f = d / R
+              edge = Math.min(R - d, (1.3 - rel) * d)
+            }
+          } else if (kind === 2) {
+            const vx = wx - e.x, vy = wy - e.y
+            const along = vx * fx + vy * fy, side = Math.abs(-vx * fy + vy * fx)
+            if (along > 4 && along < 78 && side < 5) {
+              f = (along - 4) / 74
+              edge = Math.min(5 - side, 78 - along)
+            }
+          } else {
+            const d = Math.hypot(wx - cx, wy - cy)
+            if (d < R) {
+              f = 1 - d / R
+              edge = R - d
+            }
+          }
+          if (f > 1) continue
+          const i = Y * W + X
+          const bay = BAYER4[(X & 3) + (Y & 3) * 4]!
+          if (edge < 1.1) id[i] = (pulse && k > 0.6) ? C.yellow : C.red
+          else if (f < k) id[i] = bay < 8 ? (k > 0.8 ? C.amber : C.rust) : DARKER[id[i]!]!
+          else if (bay < 3) id[i] = DARKER[id[i]!]!
+        }
+      }
+    }
+  }
+
   private blit(sp: Sprite, sx: number, sy: number, xray = false) {
     const x0 = Math.round(sx - sp.ax), y0 = Math.round(sy - sp.ay)
     const id = this.idx, ly = this.layer
@@ -408,10 +468,16 @@ export class Renderer {
     const S = this.scratch
     clearScratch(S)
     const AX = 55, AY = 80
-    const yaw = Math.atan2(-Math.cos(a.facing), Math.sin(a.facing))
+    // slimes have no gameplay facing while idle: always look at the hero
+    const face = a.type === 'slime' && a.state !== 'leap' ? Math.atan2(sc.hero.y - a.y, sc.hero.x - a.x) : a.facing
+    const yaw = Math.atan2(-Math.cos(face), Math.sin(face))
     const ang = yaw - cam
     const { spacing, foot } = squashScales(a, sc.s.squash)
-    const flash = a.flashT > 0 ? C.white : a.tintT > 0 ? C.salmon : undefined
+    const tellK = a.type === 'goblin' && a.state === 'windup' ? a.stateT / 0.45
+      : a.type === 'wolf' && a.state === 'crouch' ? a.stateT / 0.38
+        : a.type === 'slime' && a.state === 'crouch' ? a.stateT / 0.28 : 0
+    const tell = tellK > 0.55 && Math.floor(a.stateT * 22) % 3 === 0
+    const flash = a.flashT > 0 ? C.white : a.tintT > 0 ? C.salmon : tell ? C.gold : undefined
     const common = { light, spacing, foot, flash, reveal: a.spawnT < 1 ? a.spawnT : undefined }
     let zBase = a.z
     let clip = false
@@ -454,7 +520,7 @@ export class Renderer {
     } else if (a.type === 'goblin') {
       const body = this.gobModel(a.state === 'chase' ? stepOf(a.walk) : 0)
       renderPart(S, body, { ...common, angle: ang, ox: AX, oy: AY, zBase })
-      let beta = -0.5, cz = 6
+      let beta = -0.5, cz = 7
       if (a.state === 'windup') {
         beta = -0.5 - 1.9 * Math.min(1, a.stateT / 0.25)
         cz = 9
@@ -463,8 +529,11 @@ export class Renderer {
         cz = 7
       } else if (a.state === 'recover') beta = 1.0
       const cy2 = ang - beta
-      const hx = -Math.sin(cy2) * 5 + Math.cos(ang) * 0, hy = Math.cos(cy2) * 5
-      renderPart(S, this.clubModel, { ...common, angle: cy2, ox: AX + hx, oy: AY + hy * SQUASH, zBase: zBase + cz, spacing: 1, foot: 1 })
+      // club grip sits in the right hand (local +x, forward), which turns with the body
+      const ca = Math.cos(ang), sa = Math.sin(ang)
+      const hlx = 6 * foot, hly = 4 * foot
+      const hx = hlx * ca - hly * sa, hy = hlx * sa + hly * ca
+      renderPart(S, this.clubModel, { ...common, angle: cy2, ox: AX + hx, oy: AY + hy * SQUASH, zBase: zBase + cz * spacing, spacing: 1, foot: 1 })
     } else {
       const crouch = a.state === 'crouch' ? 2 : 0
       const body = this.wolfModel(a.state === 'circle' || a.state === 'lunge' ? stepOf(a.walk) : 0, crouch)
