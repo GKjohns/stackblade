@@ -38,14 +38,14 @@ export const MAT = {
   empty: 0, leaf: 1, leafB: 2, bark: 3, rock: 4, moss: 5, pine: 6, slime: 7, slimeCore: 8,
   gobSkin: 9, gobCloth: 10, wood: 11, fur: 12, furD: 13, eye: 14, tunic: 15, cape: 16,
   skin: 17, hair: 18, blade: 19, hilt: 20, boot: 21, grass: 22, grassB: 23, berry: 24,
-  stone: 25, mushroom: 26, stem: 27, eyeW: 28, belt: 29, petal: 30, petalB: 31, fang: 32, steel: 33, edge: 34, shine: 35, ruff: 36
+  stone: 25, mushroom: 26, stem: 27, eyeW: 28, belt: 29, petal: 30, petalB: 31, fang: 32, steel: 33, edge: 34, shine: 35, ruff: 36, birch: 37, leafY: 38
 } as const
 
 export const MATERIALS: Material[] = []
 MATERIALS[MAT.empty] = { ramp: [C.ink] }
 MATERIALS[MAT.leaf] = { ramp: [C.teal, C.greenD, C.green, C.greenL, C.yellow], bias: -0.12 }
 MATERIALS[MAT.leafB] = { ramp: [C.ink, C.teal, C.greenD, C.green, C.greenL], bias: 0.12 }
-MATERIALS[MAT.pine] = { ramp: [C.ink, C.teal, C.greenD, C.green], bias: 0.1 }
+MATERIALS[MAT.pine] = { ramp: [C.ink, C.teal, C.greenD, C.green, C.greenL], bias: 0.02 }
 MATERIALS[MAT.bark] = { ramp: [C.ink, C.brownD, C.brown, C.brownL], bias: 0.14 }
 MATERIALS[MAT.rock] = { ramp: [C.navy, C.grey4, C.grey3, C.grey2, C.grey1], bias: 0.06 }
 MATERIALS[MAT.stone] = { ramp: [C.navy, C.grey4, C.grey3, C.grey2, C.grey1] }
@@ -78,6 +78,8 @@ MATERIALS[MAT.fang] = { ramp: [C.grey1, C.white], emissive: true }
 MATERIALS[MAT.steel] = { ramp: [C.grey4, C.grey3, C.grey2, C.grey1, C.white], bias: 0.1 }
 MATERIALS[MAT.edge] = { ramp: [C.white], emissive: true }
 MATERIALS[MAT.shine] = { ramp: [C.white], emissive: true }
+MATERIALS[MAT.birch] = { ramp: [C.grey3, C.grey1, C.cream, C.white], bias: 0.05 }
+MATERIALS[MAT.leafY] = { ramp: [C.greenD, C.green, C.greenL, C.yellow], bias: -0.04 }
 MATERIALS[MAT.ruff] = { ramp: [C.tan, C.skinL, C.cream, C.white], bias: 0.05 }
 
 // Gentle colour grade: lift shadows toward teal/plum, warm the highlights a touch.

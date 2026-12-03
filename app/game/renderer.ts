@@ -120,6 +120,7 @@ export class Renderer {
   private registerProps() {
     const b = this.baker
     for (let v = 0; v < 3; v++) b.add(`oak${v}`, { model: M.oakTree(v + 1), swayAmp: 1.6, swayFrom: 0.45, shadow: true })
+    for (let v = 0; v < 2; v++) b.add(`birch${v}`, { model: M.birchTree(v + 1), swayAmp: 1.8, swayFrom: 0.5, shadow: true })
     for (let v = 0; v < 2; v++) b.add(`pine${v}`, { model: M.pineTree(v + 3), swayAmp: 1.2, swayFrom: 0.3, shadow: true })
     for (let v = 0; v < 3; v++) b.add(`bush${v}`, { model: M.bush(v + 1), swayAmp: 0.6, swayFrom: 0.3, shadow: true })
     for (let v = 0; v < 3; v++) b.add(`rock${v}`, { model: M.rock(v + 1), swayAmp: 0, swayFrom: 0, shadow: true })
@@ -220,7 +221,7 @@ export class Renderer {
         const p = d.prop!
         const key = `${p.type}${p.variant}`
         const e = this.baker.get(key, bucket, swayPh(p))
-        const tall = p.type === 'oak' || p.type === 'pine' || p.type === 'bush' || p.type === 'rockB'
+        const tall = p.type === 'oak' || p.type === 'birch' || p.type === 'pine' || p.type === 'bush' || p.type === 'rockB'
         const xray = tall && d.ry > hq.ry && this.overlapsHero(e.sprite, d.sx, d.sy)
         this.blit(e.sprite, d.sx, d.sy, xray)
       } else {
@@ -259,7 +260,7 @@ export class Renderer {
     }
 
     this.drawHud(sc, view)
-    this.post()
+    this.post(view, ang)
     if (display) this.present(display, feel.zoom)
   }
 
@@ -684,8 +685,21 @@ export class Renderer {
     if (sc.feel.s.slowMo) drawText(u, W, H, 'SLOW 0.25X', W - 6 - textWidth('SLOW 0.25X'), 16, C.cyan, C.ink)
   }
 
-  private post() {
+  // Light shafts: soft diagonal bands of warm light falling from the north-west canopy gaps,
+  // quantised to 3 dithered levels so they stay pixel-crisp. They follow the world as the
+  // camera turns (band phase is driven by camera position + angle) and breathe slowly.
+  private shaftU = new Float32Array(0)
+  private post(view: View, cam: number) {
     const id = this.idx, u = this.ui, out = this.rgba, g = this.graded, vg = this.vig
+    const L = W + H
+    if (this.shaftU.length !== L) this.shaftU = new Float32Array(L)
+    const su = this.shaftU
+    const drift = view.cx * 0.55 + view.cy * 0.35 + cam * 60
+    for (let k = 0; k < L; k++) {
+      const x = k + drift
+      const v = Math.sin(x * 0.045) * 0.5 + Math.sin(x * 0.019 + 1.7) * 0.6 + Math.sin(x * 0.083 + view.time * 0.4) * 0.25
+      su[k] = Math.max(0, v - 0.55) * 2.2
+    }
     for (let i = 0, o = 0; i < id.length; i++, o += 4) {
       const ui = u[i]!
       if (ui !== TRANSPARENT) {
@@ -694,9 +708,14 @@ export class Renderer {
         out[o + 2] = g[ui * 3 + 2]!
       } else {
         const v = id[i]! * 3, k = vg[i]!
-        out[o] = g[v]! * k
-        out[o + 1] = g[v + 1]! * k
-        out[o + 2] = g[v + 2]! * (k * 0.9 + 0.1)
+        const X = i % W, Y = (i / W) | 0
+        // band coordinate runs along the sun direction (down-right on screen)
+        let sh = su[(X + ((Y * 0.6) | 0)) % L]! * (1.15 - Y / H * 0.7)
+        sh = sh + (BAYER4[(X & 3) + (Y & 3) * 4]! / 16 - 0.5) * 0.5
+        const lvl = sh > 0.9 ? 2 : sh > 0.35 ? 1 : 0
+        out[o] = g[v]! * k + lvl * 13
+        out[o + 1] = g[v + 1]! * k + lvl * 10
+        out[o + 2] = g[v + 2]! * (k * 0.9 + 0.1) + lvl * 2
       }
       out[o + 3] = 255
     }

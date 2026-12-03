@@ -59,31 +59,67 @@ export function oakTree(seed: number): VoxelModel {
   return b.build(`oak${seed}`)
 }
 
+// Pine: stacked drooping skirts with jagged needle edges, lighter tips on each tier's rim.
 export function pineTree(seed: number): VoxelModel {
-  const W = 26, N = 54
+  const W = 28, N = 58
   const b = new VoxelBuilder(W, W, N)
   const c = (W - 1) / 2
-  b.cylinder(c, c, 0, 40, z => z < 2 ? 2.8 : 1.6, MAT.bark)
+  b.cylinder(c, c, 0, 46, z => z < 2 ? 2.6 : 1.5, MAT.bark)
   b.speckle(MAT.bark, seed, 0.2)
-  const tiers = 5
-  for (let z = 8; z < N; z++) {
-    const f = (z - 8) / (N - 8)
-    const tierF = ((z - 8) / ((N - 8) / tiers)) % 1
-    const r = (1 - f) * 12 * (0.55 + 0.45 * (1 - tierF)) + 0.8
-    for (let y = 0; y < W; y++) {
-      for (let x = 0; x < W; x++) {
-        const dx = x - c, dy = y - c
-        const a = Math.atan2(dy, dx)
-        const rr = r * (0.88 + 0.12 * Math.sin(a * 7 + z * 0.9 + seed))
-        if (dx * dx + dy * dy <= rr * rr) {
-          // inner shells darker
-          const edge = Math.sqrt(dx * dx + dy * dy) / Math.max(rr, 0.1)
-          b.set(x, y, z, MAT.pine, edge > 0.8 && tierF < 0.35 ? 1 : 0)
+  const tiers = 6, z0 = 7
+  const th = (N - z0) / tiers
+  for (let k = 0; k < tiers; k++) {
+    const base = z0 + k * th * 0.92
+    const Rt = 12.6 * (1 - k / tiers) + 2.2
+    const hgt = th * 1.25
+    for (let z = Math.floor(base); z < Math.min(N, base + hgt); z++) {
+      const t = (z - base) / hgt
+      const r0 = Rt * (1 - 0.78 * t)
+      for (let y = 0; y < W; y++) {
+        for (let x = 0; x < W; x++) {
+          const dx = x - c, dy = y - c
+          const a = Math.atan2(dy, dx)
+          const rr = r0 * (0.84 + 0.16 * Math.abs(Math.sin(a * 5.5 + k * 1.7 + seed)))
+          const d = Math.hypot(dx, dy)
+          if (d > rr) continue
+          // drooping skirt: the outer ring of the lowest slices hangs, the interior is hollow-ish
+          if (t < 0.18 && d < rr * 0.55) continue
+          const rim = d / Math.max(rr, 0.1)
+          b.set(x, y, z, MAT.pine, rim > 0.82 && t < 0.5 ? 1 : rim < 0.4 ? -1 : 0)
         }
       }
     }
   }
   return b.build(`pine${seed}`)
+}
+
+// Birch: slim pale trunk with dark lenticels, airy yellow-green crown.
+export function birchTree(seed: number): VoxelModel {
+  const W = 28, N = 48
+  const b = new VoxelBuilder(W, W, N)
+  const c = (W - 1) / 2
+  const lean = (hash3(seed, 1, 1) - 0.5) * 0.12
+  for (let z = 0; z <= 30; z++) b.cylinder(c + lean * z, c, z, z, z < 2 ? 2.4 : 1.6, MAT.birch)
+  for (let i = 0; i < 26; i++) {
+    const z = 2 + Math.floor(hash3(i, seed, 2) * 28)
+    const a = hash3(i, seed, 3) * Math.PI * 2
+    b.set(c + lean * z + Math.cos(a) * 1.6, c + Math.sin(a) * 1.6, z, MAT.bark)
+    b.set(c + lean * z + Math.cos(a) * 1.6 + 0.6, c + Math.sin(a) * 1.6, z, MAT.bark)
+  }
+  const blobs: [number, number, number, number][] = [[c + lean * 34, c, 36, 8]]
+  for (let k = 0; k < 4; k++) {
+    const a = seed * 2.3 + k * (Math.PI / 2)
+    blobs.push([c + lean * 30 + Math.cos(a) * 5.5, c + Math.sin(a) * 5.5, 29 + hash3(k, seed, 4) * 9, 5.5 + hash3(k, seed, 5) * 1.5])
+  }
+  for (const [bx, by, bz, br] of blobs) {
+    b.ellipsoid(bx, by, bz, br, br, br * 0.8, (x, y, z, d) => {
+      const cl = hash3(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2), seed)
+      if (d > 0.55 && cl < 0.3) return 0
+      return MAT.leafY
+    })
+  }
+  b.speckle(MAT.leafY, seed + 7, 0.14)
+  return b.build(`birch${seed}`)
 }
 
 export function bush(seed: number): VoxelModel {

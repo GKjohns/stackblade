@@ -13,7 +13,7 @@ export const ARENA_R = 262 // walkable radius
 
 export const enum Kind { Grass = 0, Dirt = 1, Water = 2, Bank = 3, Floor = 4 }
 
-export type PropType = 'oak' | 'pine' | 'bush' | 'rock' | 'rockB' | 'stone' | 'tuft' | 'flower' | 'shroom' | 'log'
+export type PropType = 'oak' | 'birch' | 'pine' | 'bush' | 'rock' | 'rockB' | 'stone' | 'tuft' | 'flower' | 'shroom' | 'log'
 
 export interface Prop {
   type: PropType
@@ -195,8 +195,9 @@ export class World {
       if (x < 4 || y < 4 || x > WORLD - 4 || y > WORLD - 4) continue
       if (k(x, y) === Kind.Water || k(x, y) === Kind.Bank) continue
       if (!free(x, y, 17)) continue
-      const pine = rnd() < 0.35
-      P.push({ type: pine ? 'pine' : 'oak', variant: Math.floor(rnd() * (pine ? 2 : 3)), x, y, r: 5, phase: rnd() * 6.28 })
+      const roll = rnd()
+      const type: PropType = roll < 0.3 ? 'pine' : roll < 0.45 ? 'birch' : 'oak'
+      P.push({ type, variant: Math.floor(rnd() * (type === 'oak' ? 3 : 2)), x, y, r: 5, phase: rnd() * 6.28 })
     }
     // a few trees inside the clearing for cover
     const inner: [number, number][] = [[270, 250], [300, 470], [520, 230], [520, 520], [210, 400], [380, 175]]
@@ -220,9 +221,59 @@ export class World {
     scatter('log', 2, 150, 240, 0, 1, 26)
     scatter('bush', 14, 90, 262, 6, 3, 14)
     scatter('bush', 30, 262, 330, 6, 3, 10)
+    // groves: 2-3 mixed trees with an understory of bushes, ferns and tufts
+    let groves = 0, gt = 0
+    while (groves < 9 && gt++ < 3000) {
+      const a = rnd() * Math.PI * 2, r = 95 + rnd() * 140
+      const gx = CX + Math.cos(a) * r, gy = CY + Math.sin(a) * r
+      if (Math.hypot(gx - (CX - 30), gy - (CY + 34)) < 75) continue
+      let ok = true
+      for (let j = 0; j < 12 && ok; j++) {
+        const kk = k(gx + Math.cos(j) * 22, gy + Math.sin(j) * 22)
+        if (kk !== Kind.Grass) ok = false
+      }
+      if (!ok || !free(gx, gy, 30)) continue
+      const n = 2 + (rnd() < 0.5 ? 1 : 0)
+      for (let t = 0; t < n; t++) {
+        const ta = a + t * (Math.PI * 2 / n) + rnd() * 0.5, tr = n === 1 ? 0 : 9 + rnd() * 4
+        const roll = rnd()
+        const type: PropType = roll < 0.25 ? 'pine' : roll < 0.5 ? 'birch' : 'oak'
+        P.push({ type, variant: Math.floor(rnd() * (type === 'oak' ? 3 : 2)), x: gx + Math.cos(ta) * tr, y: gy + Math.sin(ta) * tr, r: 5, phase: rnd() * 6.28 })
+      }
+      for (let t = 0; t < 2; t++) {
+        const ta = rnd() * Math.PI * 2, tr = 20 + rnd() * 6
+        P.push({ type: 'bush', variant: Math.floor(rnd() * 3), x: gx + Math.cos(ta) * tr, y: gy + Math.sin(ta) * tr, r: 6, phase: rnd() * 6.28 })
+      }
+      for (let t = 0; t < 6; t++) {
+        const ta = rnd() * Math.PI * 2, tr = 14 + rnd() * 16
+        P.push({ type: rnd() < 0.2 ? 'flower' : 'tuft', variant: Math.floor(rnd() * 2), x: gx + Math.cos(ta) * tr, y: gy + Math.sin(ta) * tr, r: 0, phase: rnd() * 6.28 })
+      }
+      groves++
+    }
     scatter('shroom', 7, 150, 280, 0, 2, 8)
-    scatter('tuft', 70, 30, 275, 0, 4, 6)
-    scatter('flower', 14, 40, 240, 0, 2, 6)
+    // grass in clumps, not confetti: cluster centres with 3-6 tufts each
+    for (let cl = 0; cl < 24; cl++) {
+      const a = rnd() * Math.PI * 2, r = 40 + rnd() * 230
+      const cx = CX + Math.cos(a) * r, cy = CY + Math.sin(a) * r
+      const n = 3 + Math.floor(rnd() * 4)
+      for (let t = 0; t < n; t++) {
+        const x = cx + (rnd() - 0.5) * 16, y = cy + (rnd() - 0.5) * 12
+        if (k(x, y) !== Kind.Grass) continue
+        P.push({ type: 'tuft', variant: Math.floor(rnd() * 4), x, y, r: 0, phase: rnd() * 6.28 })
+      }
+    }
+    // flower beds in the sun pools
+    for (const [px, py, rx, ry] of this.pools) {
+      for (let bed = 0; bed < 2; bed++) {
+        const bx = px + (rnd() - 0.5) * rx, by = py + (rnd() - 0.5) * ry
+        const v = Math.floor(rnd() * 2)
+        for (let t = 0; t < 5; t++) {
+          const x = bx + (rnd() - 0.5) * 14, y = by + (rnd() - 0.5) * 10
+          if (k(x, y) !== Kind.Grass || Math.hypot(x - (CX - 30), y - (CY + 34)) < 16) continue
+          P.push({ type: 'flower', variant: v, x, y, r: 0, phase: rnd() * 6.28 })
+        }
+      }
+    }
     // tufts on the stream banks read as reeds
     for (let y = 40; y < WORLD - 40; y += 9) {
       for (const side of [-1, 1]) {

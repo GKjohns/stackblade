@@ -192,7 +192,7 @@ export class Game implements Ctx {
     this.leafT -= dt
     if (this.leafT <= 0 && this.s.particles) {
       this.leafT = 0.09
-      const trees = this.world.props.filter(p => (p.type === 'oak') && Math.abs(p.x - this.camX) < 200 && Math.abs(p.y - this.camY) < 160)
+      const trees = this.world.props.filter(p => (p.type === 'oak' || p.type === 'birch') && Math.abs(p.x - this.camX) < 200 && Math.abs(p.y - this.camY) < 160)
       const t = trees[Math.floor(this.rng() * trees.length)]
       if (t) this.fx.leaf(t.x + (this.rng() - 0.5) * 22, t.y + (this.rng() - 0.5) * 22, 26 + this.rng() * 18)
     }

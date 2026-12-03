@@ -7,7 +7,7 @@ import type { VoxelModel } from './voxel'
 
 export function allModels(): VoxelModel[] {
   return [
-    M.oakTree(0), M.oakTree(1), M.pineTree(0), M.bush(0), M.rock(0), M.rock(1, true), M.steppingStone(0),
+    M.oakTree(0), M.oakTree(1), M.birchTree(1), M.pineTree(0), M.bush(0), M.rock(0), M.rock(1, true), M.steppingStone(0),
     M.grassTuft(0), M.grassTuft(1, 1), M.mushrooms(0), M.log(0),
     M.hero(0), M.hero(1), M.sword(), M.slime(0), M.goblin(0), M.club(), M.wolf(0), M.wolf(1, 2)
   ]
