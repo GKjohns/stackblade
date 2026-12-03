@@ -113,7 +113,7 @@ export class World {
         // dithered grass bands: shade toward the clearing edge, sunny patches in the middle
         const rim = Math.max(0, (r - 150) / 120)
         const v = n * 0.88 + fine * 0.12 - rim * 0.25 + (b - 0.5) * 0.1 - (pd < pw + 3 ? 0.08 : 0)
-        ground[i] = v > 0.7 ? C.greenL : v > 0.3 ? C.green : v > 0.18 ? C.greenD : C.teal
+        ground[i] = v > 0.74 ? C.greenL : v > 0.3 ? C.green : v > 0.18 ? C.greenD : C.teal
         // grass stroke detail (short 2px vertical marks)
         const h = hash2(x, y >> 1, seed + 8)
         if (h < 0.018) ground[i] = ground[i] === C.greenL ? C.green : C.greenD

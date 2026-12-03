@@ -15,3 +15,15 @@
 ## Art-direction log
 - R1: ground too noisy, water too bright, canopy too yellow, trunks black -> calmed grass bands, darker water, material bias.
 - R2: impact frame noisy with every prop white -> actors/effects only as white silhouettes. Stones too close (coyote walked gaps) -> widened fords, 2 stones.
+- R3: mushrooms read as red enemies -> brown caps; goblin too dark -> brighter cloth/skin; sword rest pose sticking out -> held low behind; world-space dither on water aliased under rotation -> screen-space Bayer.
+
+## Verified (scripts/scenarios)
+- combat/showcase: hits fire hit stop (50/120 ms), impact frames (capped 3/s), kills, no console errors.
+- hop: 2 coyote hops across the ford, no splash; camera Q/E rotation eased, props re-bucketed.
+- feel: coyote 100 ms late hop succeeds, coyote 0 falls; hit stop off fires 0 stops; game over + R restart.
+- perf: ~1 ms/frame sim+render in headless Chromium after bakes.
+
+## Next
+- Hero reads small at 3x; consider a brighter rim or larger model.
+- Deep-water dither band shimmers; grass light patches still slightly blotchy.
+- Enemies only cross the stream at the fords (crude nav).
