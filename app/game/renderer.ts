@@ -478,14 +478,27 @@ export class Renderer {
     const face = a.type === 'slime' && a.state !== 'leap' ? Math.atan2(sc.hero.y - a.y, sc.hero.x - a.x) : a.facing
     const yaw = Math.atan2(-Math.cos(face), Math.sin(face))
     const ang = yaw - cam
-    const { spacing, foot } = squashScales(a, sc.s.squash)
+    let { spacing, foot } = squashScales(a, sc.s.squash)
+    // render-only life (never touches the sim): idle breathing, slime jiggle, footfall bob
+    const settled = spacing === 1
+    let bob = 0
+    if (settled && a.type === 'slime' && a.state === 'idle') {
+      const j = Math.sin(view.time * 7 + a.id * 1.9) * 0.07
+      spacing = 1 - j
+      foot = 1 + j * 0.5
+    } else if (settled && a.type === 'hero' && a.state === 'idle') {
+      spacing = Math.sin(view.time * 2.6) > 0.3 ? 0.97 : 1
+    }
+    if (a.type === 'hero' ? a.state === 'run' : a.state === 'chase' || a.state === 'circle') {
+      bob = Math.round(Math.abs(Math.sin(a.walk * Math.PI)) * 1.4)
+    }
     const tellK = a.type === 'goblin' && a.state === 'windup' ? a.stateT / 0.45
       : a.type === 'wolf' && a.state === 'crouch' ? a.stateT / 0.38
         : a.type === 'slime' && a.state === 'crouch' ? a.stateT / 0.28 : 0
     const tell = tellK > 0.55 && Math.floor(a.stateT * 22) % 3 === 0
     const flash = a.flashT > 0 ? C.white : a.tintT > 0 ? C.salmon : tell ? C.gold : undefined
     const common = { light, spacing, foot, flash, reveal: a.spawnT < 1 ? a.spawnT : undefined }
-    let zBase = a.z
+    let zBase = a.z + bob
     let clip = false
     if (a.state === 'fall') {
       zBase = a.z

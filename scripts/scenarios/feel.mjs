@@ -4,7 +4,16 @@ export default async (ctx) => {
   const { adv, state, page, canvasShot } = ctx
   const set = o => page.evaluate(o2 => Object.assign(window.__game.s, o2), o)
   const sx = 448 + 26 * Math.sin(302 / 74) + 10 * Math.sin(302 / 23 + 1.3)
+  // isolate the coyote test from wave combat (enemy hits would drain hp mid-test)
+  // and start every trial from the same dry spot on the west bank (walking back off a mid-stream
+  // stone with coyote=0 would otherwise drown the hero before the trial starts)
+  const calm = () => page.evaluate(x => {
+    const g = window.__game
+    g.enemies = []; g.waveTimer = 99; g.hero.hp = g.hero.maxHp
+    g.hero.x = x; g.hero.y = 301; g.hero.z = 0; g.hero.state = 'idle'; g.hc.safeX = x; g.hc.safeY = 301
+  }, sx - 44)
   const tryLateHop = async (lateMs) => {
+    await calm()
     await walkTo(ctx, sx - 44, 301, 3)
     await ctx.key('right', true)
     let s
