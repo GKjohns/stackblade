@@ -2,6 +2,10 @@
 import { C } from './palette'
 import { BAYER4, fbm, hash2, mulberry32, vnoise } from './rng'
 
+// tone-local dark/light steps for grass glyphs (stay inside the green family)
+const DARK_OF: Record<number, number> = { [C.yellow]: C.greenL, [C.greenL]: C.green, [C.green]: C.greenD, [C.greenD]: C.teal, [C.teal]: C.teal }
+const LIGHT_OF: Record<number, number> = { [C.yellow]: C.yellow, [C.greenL]: C.yellow, [C.green]: C.greenL, [C.greenD]: C.green, [C.teal]: C.greenD }
+
 export const WORLD = 768
 export const CX = 384
 export const CY = 384
@@ -37,6 +41,7 @@ export class World {
   ground = new Uint8Array(WORLD * WORLD)
   kind = new Uint8Array(WORLD * WORLD)
   depth = new Uint8Array(WORLD * WORLD) // water depth 0..255
+  wshade = new Uint8Array(WORLD * WORLD) // 1 dithered / 2 solid shade cast by the west bank
   props: Prop[] = []
   stones: Stone[] = []
   solids: { x: number, y: number, r: number }[] = []
@@ -76,6 +81,9 @@ export class World {
         if (ds < sh) {
           kind[i] = Kind.Water
           depth[i] = Math.min(255, Math.floor(((sh - ds) / sh) * 255))
+          const fromW = x - (sx - sh)
+          const lip = 3 + vnoise(x / 5, y / 7, seed + 14) * 3
+          if (fromW < lip) this.wshade[i] = fromW < lip - 2 ? 2 : 1
           continue
         }
         if (ds < sh + 3 + vnoise(x / 6, y / 6, seed) * 3) {
@@ -110,17 +118,52 @@ export class World {
           continue
         }
         kind[i] = Kind.Grass
-        // dithered grass bands: shade toward the clearing edge, sunny patches in the middle
-        const rim = Math.max(0, (r - 150) / 120)
-        const v = n * 0.88 + fine * 0.12 - rim * 0.25 + (b - 0.5) * 0.1 - (pd < pw + 3 ? 0.08 : 0)
-        ground[i] = v > 0.74 ? C.greenL : v > 0.3 ? C.green : v > 0.18 ? C.greenD : C.teal
-        // grass stroke detail (short 2px vertical marks)
-        const h = hash2(x, y >> 1, seed + 8)
-        if (h < 0.018) ground[i] = ground[i] === C.greenL ? C.green : C.greenD
-        else if (h > 0.996) ground[i] = ground[i] === C.teal ? C.greenD : C.greenL
-        if (hash2(x, y, seed + 9) < 0.0008) ground[i] = [C.yellow, C.white, C.salmon][Math.floor(hash2(x, y, 3) * 3)]!
+        // Grass value: large calm regions (mid green), darker toward the forest rim, warm sun pools
+        // in the open. Tones are quantised with a NARROW dither band so regions read as flat
+        // painted areas with crisp stippled edges, not camouflage.
+        const rim = Math.max(0, (r - 170) / 100)
+        const sun = this.sunAt(x, y)
+        const lo = fbm(x / 90, y / 90, seed + 11, 2)
+        const v = 0.42 + (lo - 0.5) * 0.3 - rim * 0.32 + sun * 0.42 + (b - 0.5) * (0.07 + sun * 0.3) - (pd < pw + 3 ? 0.05 : 0)
+        const tone = v > 0.84 ? 3 : v > 0.62 ? 2 : v > 0.2 ? 1 : 0
+        const GR = [C.greenD, C.green, C.greenL, C.yellow]
+        let g = tone === 3 ? (b < 0.75 ? C.greenL : C.yellow) : GR[tone]!
+        if (tone === 0 && v < 0.1 && b < 0.5) g = C.teal
+        ground[i] = g
+        // blade clusters: tiny 16-bit grass glyphs on a jittered grid (dark stems, light tips)
+        const cx = Math.floor(x / 7), cy = Math.floor(y / 6)
+        const hb = hash2(cx, cy, seed + 8)
+        if (hb < 0.62) {
+          const gx = cx * 7 + 1 + Math.floor(hash2(cx, cy, seed + 12) * 4)
+          const gy = cy * 6 + 1 + Math.floor(hash2(cx, cy, seed + 13) * 3)
+          const lx = x - gx, ly = y - gy
+          // glyph:  x.x    (tips)
+          //         .x.    (stem)
+          const tip = ly === 0 && (lx === 0 || lx === 2)
+          const stem = ly === 1 && lx === 1
+          const dark = DARK_OF[g]!
+          if (stem || (ly === 1 && (lx === 0 || lx === 2) && hb < 0.2)) ground[i] = dark
+          else if (tip) ground[i] = tone >= 2 ? LIGHT_OF[g]! : dark
+        }
+        if (hash2(x, y, seed + 9) < 0.0006) ground[i] = [C.yellow, C.white, C.salmon][Math.floor(hash2(x, y, 3) * 3)]!
       }
     }
+  }
+
+  // Sun pools: a few soft elliptical patches of light breaking through into the clearing.
+  private pools: [number, number, number, number][] = [
+    [CX - 30, CY + 10, 70, 52], [CX + 120, CY - 110, 48, 36], [CX - 150, CY - 60, 44, 34],
+    [CX - 70, CY - 160, 40, 30], [CX + 150, CY + 120, 52, 40], [CX - 160, CY + 140, 40, 30]
+  ]
+
+  sunAt(x: number, y: number) {
+    let s = 0
+    for (const [px, py, rx, ry] of this.pools) {
+      const dx = (x - px) / rx, dy = (y - py) / ry
+      const d = dx * dx + dy * dy
+      if (d < 1) s = Math.max(s, (1 - d) * (1 - d))
+    }
+    return s * (0.75 + vnoise(x / 12, y / 12, 41) * 0.5)
   }
 
   private genProps(seed: number) {

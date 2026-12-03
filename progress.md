@@ -27,3 +27,8 @@
 - Hero reads small at 3x; consider a brighter rim or larger model.
 - Deep-water dither band shimmers; grass light patches still slightly blotchy.
 - Enemies only cross the stream at the fords (crude nav).
+
+## Visual gauntlet (scores: readability / palette / shading / environment / animation / screenshot)
+Captures in `verification/gauntlet/rNN_*` (scene, telegraph, combat, rot45, rot135, check; `*_native.png` are 1:1 buffer dumps) via `ROUND=rNN node scripts/shot.mjs verification/gauntlet gauntlet`.
+- R0 baseline: 5 / 6 / 6 / 5 / 6 / 5. Hero ~28px blob; camo grass; striped water; turnip slimes; goblin unreadable.
+- R1: 6 / 6 / 6 / 5 / 6 / 6. Grass rebuilt as calm flat tones with narrow dither seams + 16-bit blade glyphs + soft sun pools; sunflecks only in core canopy shadow; water depth bands with 1px world-anchored seams, west-bank shade, flow glints; hero rebuilt chibi 18x18x29 (pauldrons, headband tails, fringe) + 3px sword with white ridge.

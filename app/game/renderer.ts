@@ -213,7 +213,7 @@ export class Renderer {
     // ---- stacks, back to front
     const hero = sc.hero
     const hq = toScreen(hero.x, hero.y)
-    this.heroBox = { x0: hq.x - 9, y0: hq.y - 30 - hero.z, x1: hq.x + 9, y1: hq.y + 3 }
+    this.heroBox = { x0: hq.x - 11, y0: hq.y - 38 - hero.z, x1: hq.x + 11, y1: hq.y + 4 }
     for (const d of list) {
       if (d.kind === DRAW_PROP) {
         const p = d.prop!
@@ -314,7 +314,7 @@ export class Renderer {
 
   private groundPass(world: World, view: View, ox: number, oy: number, c: number, s: number) {
     const id = this.idx, S = this.shadow
-    const G = world.ground, K = world.kind, DEP = world.depth
+    const G = world.ground, K = world.kind, DEP = world.depth, WSHADE = world.wshade
     const wt = this.waterTile, dt = this.dapTile
     const t = view.time
     const flow = Math.floor(t * 16)
@@ -333,16 +333,18 @@ export class Renderer {
         } else {
           const gi = yi * WORLD + xi
           if (K[gi] === Kind.Water) {
-            const d = DEP[gi]!
-            const b = BAYER4[(X & 3) + (Y & 3) * 4]!
-            if (d < 14) v = b * 14 < (14 - d) * 6 ? C.cyan : C.sky
-            else if (d < 45) v = C.sky
-            else if (d < 75) v = b < 7 ? C.sky : C.blue
-            else v = d > 190 && b < 9 ? C.navy : C.blue
+            // depth bands with a narrow (~1px) world-anchored dither seam: no wide stripes to shimmer
+            const b = BAYER4[(xi & 3) + (yi & 3) * 4]!
+            const d = DEP[gi]! + (b - 7.5) * 2.2
+            v = d < 10 ? C.cyan : d < 50 ? C.sky : d < 205 ? C.blue : C.navy
+            // the sun-side (west) bank shades the water under it
+            const shade = WSHADE[gi]!
+            if (shade && (shade > 1 || b < 8)) v = v === C.cyan ? C.sky : v === C.sky ? C.blue : C.navy
+            // flow glints: short streaks along the current
             const wob = Math.floor(Math.sin(yi * 0.21 + t * 2.2) * 1.5)
             const r = wt[((xi + wob) & 127) + (((yi - flow) & 127) << 7)]!
-            if (r > 244 && d >= 14) v = d > 75 ? C.sky : C.cyan
-            else if (r > 253 && d < 75) v = C.white
+            if (r > 244 && d >= 10) v = d > 205 ? C.blue : d > 50 ? C.sky : C.cyan
+            if (r > 253 && d < 120 && !shade) v = C.white
           } else {
             v = G[gi]!
           }
@@ -350,9 +352,10 @@ export class Renderer {
         const sv = S[i]!
         if (sv) {
           // sunflecks: light leaking through the canopy into its shadow
-          const dp = dt[((xi + dapX) & 127) + (((yi + dapY) & 127) << 7)]!
-          if (dp < 178 || (dp < 192 && BAYER4[(X & 3) + (Y & 3) * 4]! < 8)) v = DARKER[v]!
-          else if (dp > 225) v = LIGHTER[v]!
+          // sunflecks only inside the core of a canopy shadow: an unshadowed spot with a bright heart
+          const dp = sv === 2 ? dt[((xi + dapX) & 127) + (((yi + dapY) & 127) << 7)]! : 0
+          if (dp > 214) v = LIGHTER[v]!
+          else if (dp < 196 || (dp < 204 && BAYER4[(xi & 3) + (yi & 3) * 4]! < 8)) v = DARKER[v]!
         }
         id[i] = v
       }
@@ -427,10 +430,10 @@ export class Renderer {
       const spin = roll ? a.stateT / 0.4 * Math.PI * 2 : 0
       // sword pivot orbits the body along the blade direction
       const bl = a.state === 'attack' || a.state === 'idle' || a.state === 'run' ? hc.bladeAngle : 1.2
-      const handR = 4
+      const handR = 5.5
       const bladeYaw = ang + bl // blade world angle = facing + bl
       const hx = -Math.sin(bladeYaw) * handR, hy = Math.cos(bladeYaw) * handR
-      const swingZ = a.state === 'attack' ? 8 : 5
+      const swingZ = a.state === 'attack' ? 10 : 7
       const drawSword = !roll && a.state !== 'fall' && a.state !== 'dead'
       renderPart(S, body, { ...common, angle: ang + spin, ox: AX, oy: AY, zBase, squash: SQUASH })
       if (drawSword) {

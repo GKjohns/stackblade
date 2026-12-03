@@ -211,69 +211,83 @@ export function log(seed: number): VoxelModel {
 
 // ---------- actors ----------
 
-// Hero: blue tunic, crimson cape, gold hair. `step` -1..1 swings the legs.
+// Hero: chibi swordsman. Blue tunic, steel pauldrons, crimson cape + headband tails, gold hair.
+// `step` -1..1 swings the legs; `crouch` lowers the body (roll tuck).
 export function hero(step: number, crouch = 0): VoxelModel {
-  const b = new VoxelBuilder(14, 14, 23)
-  const c = 6.5
-  const l = Math.round(step * 1.6)
+  const b = new VoxelBuilder(18, 18, 29)
+  const c = 8.5
+  const l = Math.round(step * 2)
   // boots + legs
-  const legs: [number, number][] = [[4.5, l], [8.5, -l]]
-  for (const [lx, off] of legs) {
-    b.box(Math.floor(lx - 0.5), 6 + off, 0, Math.floor(lx + 0.5), 8 + off, 1, MAT.boot)
-    b.box(Math.floor(lx - 0.5), 6 + off, 2, Math.floor(lx + 0.5), 7 + off, 4 - crouch, MAT.belt)
+  for (const [lx, off] of [[6, l], [11, -l]] as [number, number][]) {
+    b.box(lx - 1, 7 + off, 0, lx, 10 + off, 1, MAT.boot)
+    b.box(lx - 1, 7 + off, 2, lx, 9 + off, 2, MAT.boot)
+    b.box(lx - 1, 8 + off, 3, lx, 9 + off, 5 - crouch, MAT.belt)
   }
-  const zb = 5 - crouch
-  // tunic body
-  b.ellipsoid(c, 6.8, zb + 3, 3.6, 2.8, 4, MAT.tunic)
-  for (let x = 2; x <= 11; x++) for (let y = 3; y <= 10; y++) if (b.get(x, y, zb + 2)) b.set(x, y, zb + 2, MAT.belt)
-  b.set(c, 9.6, zb + 2, MAT.hilt)
-  // cape on the back (low y), flaring toward the bottom
-  for (let z = zb - 1; z <= zb + 8; z++) {
-    const spread = z < zb + 3 ? 4.5 : 3.8
+  const zb = 6 - crouch
+  // tunic: skirt flare + chest
+  b.ellipsoid(c, 8.5, zb + 1.5, 4.6, 3.8, 2.6, MAT.tunic)
+  b.ellipsoid(c, 8.5, zb + 5, 4.1, 3.2, 4, MAT.tunic)
+  for (let x = 2; x <= 15; x++) for (let y = 3; y <= 13; y++) if (b.get(x, y, zb + 3)) b.set(x, y, zb + 3, MAT.belt)
+  b.box(8, 12, zb + 3, 9, 12, zb + 3, MAT.hilt) // buckle
+  // arms + gloves (sword hand at +x, held forward)
+  b.box(3, 8, zb + 4, 4, 9, zb + 7, MAT.tunic)
+  b.box(13, 8, zb + 4, 14, 9, zb + 7, MAT.tunic)
+  b.box(3, 9, zb + 2, 4, 10, zb + 3, MAT.boot)
+  b.box(13, 9, zb + 2, 14, 11, zb + 3, MAT.boot)
+  // steel pauldrons read from every angle
+  b.ellipsoid(3.8, 8.5, zb + 8, 1.9, 2.1, 1.4, MAT.steel)
+  b.ellipsoid(13.2, 8.5, zb + 8, 1.9, 2.1, 1.4, MAT.steel)
+  // cape on the back (low y), flaring to a ragged hem
+  for (let z = zb - 2; z <= zb + 8; z++) {
+    const spread = 4.2 + (zb + 8 - z) * 0.14
     for (let x = Math.ceil(c - spread); x <= Math.floor(c + spread); x++) {
-      b.set(x, z < zb + 2 ? 2 : 3, z, MAT.cape)
-      b.set(x, 4, z, MAT.cape)
+      if (z === zb - 2 && (x & 1)) continue
+      const y = z < zb + 3 ? 3 : 4
+      b.set(x, y, z, MAT.cape)
+      b.set(x, y + 1, z, MAT.cape)
     }
   }
-  // arms: left arm, right arm (sword hand at +x)
-  b.box(2, 6, zb + 3, 2, 8, zb + 6, MAT.tunic)
-  b.box(11, 6, zb + 3, 11, 8, zb + 6, MAT.tunic)
-  b.box(2, 7, zb + 2, 2, 8, zb + 3, MAT.skin)
-  b.box(11, 7, zb + 2, 11, 9, zb + 3, MAT.skin)
-  // head
-  const hz = zb + 11
-  b.ellipsoid(c, 7, hz, 3.4, 3.4, 3.4, MAT.skin)
-  // hair: back and top of the head, spiky crown
-  for (let z = hz - 3; z <= hz + 4; z++) {
-    for (let y = 2; y <= 12; y++) {
-      for (let x = 2; x <= 11; x++) {
-        if (!b.get(x, y, z)) continue
-        if (z >= hz + 1 || y <= 6 || (z >= hz && y <= 8)) b.set(x, y, z, MAT.hair)
+  // head (big, chibi)
+  const hz = zb + 14
+  b.ellipsoid(c, 9, hz, 4.4, 4.2, 4.2, MAT.skin)
+  // hair: back + top + spiky crown
+  for (let z = hz - 4; z <= hz + 5; z++) {
+    for (let y = 2; y <= 15; y++) {
+      for (let x = 2; x <= 15; x++) {
+        if (!b.get(x, y, z) || b.get(x, y, z) !== MAT.skin) continue
+        if (z >= hz + 1 || y <= 7 || (z >= hz - 1 && y <= 9)) b.set(x, y, z, MAT.hair)
       }
     }
   }
-  b.set(c - 1, 6, hz + 4, MAT.hair)
-  b.set(c + 1, 5, hz + 4, MAT.hair)
-  b.set(c, 4, hz + 3, MAT.hair)
-  b.box(4, 9, hz, 9, 10, hz, MAT.hair) // fringe
-  // eyes (front, +y)
-  b.box(4, 10, hz - 1, 4, 10, hz - 1, MAT.eyeW)
-  b.box(9, 10, hz - 1, 9, 10, hz - 1, MAT.eyeW)
-  b.box(4, 10, hz - 2, 4, 10, hz - 2, MAT.eyeW)
-  b.box(9, 10, hz - 2, 9, 10, hz - 2, MAT.eyeW)
-  b.speckle(MAT.cape, 7, 0.1)
+  const spikes: [number, number, number][] = [[c - 2, 8, 2], [c + 1.5, 7, 3], [c, 5, 2], [c - 3, 5, 1], [c + 3, 9, 1], [c, 10, 1]]
+  for (const [x, y, hgt] of spikes) b.box(Math.round(x), y, hz + 4, Math.round(x), y, hz + 4 + hgt, MAT.hair)
+  b.box(5, 12, hz + 1, 12, 13, hz + 1, MAT.hair) // fringe
+  b.box(6, 13, hz, 6, 13, hz, MAT.hair)
+  b.box(11, 13, hz, 11, 13, hz, MAT.hair)
+  // headband with two tails trailing down the back
+  for (let x = 2; x <= 15; x++) for (let y = 2; y <= 15; y++) if (b.get(x, y, hz + 2) === MAT.hair && (y <= 4 || y >= 12 || x <= 5 || x >= 12)) b.set(x, y, hz + 2, MAT.cape)
+  b.box(7, 3, hz - 2, 7, 3, hz + 1, MAT.cape)
+  b.box(10, 2, hz - 3, 10, 3, hz + 1, MAT.cape)
+  // eyes (front, +y): 2px tall with a white catch-light
+  for (const ex of [6, 11]) {
+    b.box(ex, 13, hz - 2, ex, 13, hz - 1, MAT.eyeW)
+    b.set(ex, 12, hz - 1, MAT.eyeW)
+  }
+  b.speckle(MAT.cape, 7, 0.08)
   return b.build(`hero${step}_${crouch}`)
 }
 
 // Sword: blade along local +y, lying flat. Pivot at the grip.
 export function sword(): VoxelModel {
-  const b = new VoxelBuilder(6, 18, 2)
-  b.box(2, 0, 0, 3, 2, 1, MAT.belt) // grip
-  b.box(0, 3, 0, 5, 3, 1, MAT.hilt) // guard
-  b.box(2, 4, 0, 3, 16, 1, MAT.blade)
-  b.box(2, 17, 0, 3, 17, 0, MAT.blade)
+  const b = new VoxelBuilder(7, 25, 2)
+  b.box(3, 0, 0, 3, 3, 1, MAT.belt) // grip
+  b.set(3, 0, 1, MAT.hilt) // pommel
+  b.box(0, 4, 0, 6, 4, 1, MAT.hilt) // guard
+  b.box(2, 5, 0, 4, 21, 1, MAT.blade)
+  b.box(3, 5, 1, 3, 20, 1, MAT.edge) // bright fuller ridge
+  b.box(3, 22, 0, 3, 23, 1, MAT.blade)
   b.set(3, 5, 1, MAT.hilt)
-  return b.build('sword', 2.5, 1)
+  return b.build('sword', 3, 1.5)
 }
 
 export function slime(seed: number): VoxelModel {
