@@ -3,6 +3,7 @@ import type { Baker } from '../bake'
 import * as M from '../models'
 import { C } from '../palette'
 import type { VoxelModel } from '../voxel'
+import { logBridge, plankBridge, plankRail } from './bridges'
 import { bush, fern, log, mushrooms, rock, stump } from './ground'
 import { birch, oak, pine } from './trees'
 
@@ -20,10 +21,13 @@ export function registerProps(b: Baker) {
   b.add('log0', { model: log(1), swayAmp: 0, swayFrom: 0, shadow: true })
   for (let v = 0; v < 2; v++) b.add(`stump${v}`, { model: stump(v + 1), swayAmp: 0, swayFrom: 0, shadow: true })
   for (let v = 0; v < 3; v++) b.add(`fern${v}`, { model: fern(v + 1), swayAmp: 1.4, swayFrom: 0.2, outlineColor: C.teal, shadow: false })
+  b.add('plankBridge0', { model: plankBridge(), swayAmp: 0, swayFrom: 0, shadow: false })
+  b.add('plankRail0', { model: plankRail(), swayAmp: 0, swayFrom: 0, shadow: true })
+  b.add('logBridge0', { model: logBridge(), swayAmp: 0, swayFrom: 0, shadow: false })
 }
 
 // one of each, for the /check sheet
 export function propModels(): VoxelModel[] {
   return [oak(1), oak(2), birch(1), pine(3), bush(1, 0), bush(2, 1), rock(1), rock(5, true), mushrooms(2), mushrooms(3), log(1), stump(1), fern(1),
-    M.steppingStone(1), M.grassTuft(1), M.grassTuft(7, 1)]
+    M.steppingStone(1), M.grassTuft(1), M.grassTuft(7, 1), plankBridge(), plankRail(), logBridge()]
 }
