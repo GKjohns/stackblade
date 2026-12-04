@@ -39,3 +39,35 @@ Captures in `verification/gauntlet/rNN_*` (scene, telegraph, combat, rot45, rot1
 - R6: 8 / 8 / 8 / 8 / 8 / 8. Render-only life: slime idle jiggle, hero idle breath, 1px footfall bob on hero/goblin/wolf runs. feel.mjs coyote trials now start from a fixed dry bank spot with waves paused (the walk back off a mid-stream stone with coyote=0 was drowning the hero before the trial began).
 - Regression after R6: feel (coyote 100 -> hop, coyote 0 -> fall, hit stop off -> 0 stops, game over + R restart), hop (2 coyote hops, rotation), combat (14 stops, 4 impact frames, 4 kills) all pass, no console errors; perf ~1.37 ms/frame headless (was ~0.96 before the gauntlet).
 - Still weak: deep-water troughs read a little like dark dashes; wolves seen end-on look like upright columns; hero roll tuck is subtle (afterimages carry it); grass field between groves is plain.
+
+## Hero rig + SNES-grade animation pass (2026-12-03)
+Spec: `docs/animation_spec.md`. Bench: `/anim` (contact sheets + live stepped preview, angle slider, turntable). Sheets: `node scripts/anim.mjs verification/anim/sheets all 0,45,135 3`; in-game: `node scripts/shot.mjs verification/anim anim`.
+
+Decisions
+- **Unit = pose.** `rig.ts`: parts are voxel volumes authored in one rest space with pivots; a pose is per-joint `[rx,ry,rz,tx,ty,tz,sx,sy,sz]`; all parts are inverse-mapped into ONE combined volume (never interleaved slices), ground-snapped to the lowest grounded voxel, cropped, lit, stacked. Cloth/weapon parts are `float` (they clip at the ground instead of defining it).
+- **Stepped cadence.** Clips are lists of held frames in 60 Hz ticks (idle 14, run 5 = 12 fps, attacks 2-6, roll 4). No per-tick tweening. Frame choice is a pure function of sim state on the game clock (`heroAnim`), so hit stop freezes it (verified: stateT advances 0 during a stop).
+- **Secondary motion** is baked per clip: cape1/tailA trail 1 frame, cape2/tailB 2 frames (`lag` in the rig def), so poses stay cacheable.
+- **Smear is voxels**: flagged frames sweep the blade between two frames' poses and fill a white/cyan/sky sheet into the pose (dithered tail, `fade` afterglow). The old screen-space smear arc is gone; the Feel Lab smear toggle picks the no-smear variant of the same frame.
+- **Caches**: sprites keyed (frame, smear variant, 48 angle buckets, 8 light octants), LRU 2400; models LRU 24 (rebuilt in ~ms on a miss); pose-accurate projected shadows cached the same way. Idle-time prewarm of every frame for the current (bucket, octant), 2.5 ms/frame budget.
+- **Hero**: 18 parts, ~28x28 footprint, 57 slices to the hair tips (~62 px on the buffer). New hue-shifted `h*` ramps whose darkest step is a readable shadow colour, because everything facing the camera is in shade (sun is NW).
+- **Zoom**: buffer target 288x162 (was 384x216); ground anchor moved to 62% of the height so the taller hero clears the HUD/banner.
+- **WORLD_SCALE = 1.5 (stopgap, renderer.ts)**: at native size the new hero stood taller than the oaks. Trees, bushes, rocks, logs, mushrooms and the three enemies are nearest-resampled 1.5x (`scaleModel`); stones and ground cover stay native. Positions, collision radii and telegraphs are untouched, so the forest is denser and enemies overlap their hit radii a little. Replace with real higher-res models in the enemy/environment pass (set to 1 to see native).
+- X-ray through tall props is now per-pixel (only where an actor is behind), not a box around the hero.
+- Gameplay touched: timings unchanged. Swing arcs re-pointed to match the clips (1: right→left, 2: left→right, 3: overhead chop, arc narrowed from ±2.7 to ±1.2 rad), reach 26/26/30 → 30/30/36 to match the longer blade. `h.walk` now counts run frames (12/s), footfall dust on contact frames. New `hc.landT` drives the land squash; `hc.smear` removed.
+- Squash toggle: hero squash/stretch now lives in poses (hop crouch, launch stretch, land squash); with the toggle off the crouch and land frames are skipped.
+
+Frame budget: idle 4, run 8, slash 5, backhand 5, overhead 7, roll 6, hop 4 (+land 2), hurt 2, death 6, sink 2 = 51 gameplay poses; charge set (clips only, not wired): charge 4 (loop), chargeTier 3, chargeL1 6, chargeL2 7, chargeL3 8.
+
+Critique rounds
+- R1: model too dark (camera-facing surfaces are all in shade) → ramps rebuilt; face lost under the fringe → band raised, jaw widened; baldric read as noise → removed; band tails were white tentacles → shorter, salmon.
+- R2: cape flipped up as a stiff board in fall/land/chop/roll → angle caps + counter-curl on cape2; recoil showed a bald face from above → less head-back; roll was a handstand → tighter tuck, cloth pinned; cape striping → single material, flat ramp.
+- R3: run cape was a rigid flag → hem and tails whip on the down/up beats; blob shadow → projected pose shadow; in-game x-ray box → per-pixel.
+
+Regression: feel (coyote 100 → hop, 0 → fall, hit stop off → 0 stops, game over + R), hop (2 coyote hops, rotation), combat (17 stops, 6 impact frames, 6 kills), no console errors, typecheck clean. Perf ~1.2 ms/frame headless (was ~1.37).
+
+Still weak
+- World scale is a resample, not art: props/enemies are blockier than the hero; forest is crowded at this zoom.
+- Run→idle and attack→idle snap (no settle frame); facing changes snap.
+- Roll frame 2 (inverted) still reads a little tall because of the big head; cape is two rigid boards, so extreme poses look stiff.
+- Two-handed grips are approximate (left hand floats near the hilt). No blink / look-around idle variants.
+- Light on the hero is quantised to 8 camera octants, so it pops once mid camera turn.
