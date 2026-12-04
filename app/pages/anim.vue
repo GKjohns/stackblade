@@ -1,11 +1,13 @@
 <script setup lang="ts">
-// Dev-only animation bench: contact sheets (every held frame of every hero clip at several
-// angles) and a live looping preview on the real stepped cadence.
-// /anim?clip=run&angles=0,45,135&scale=3&load=29
+// Dev-only animation bench: contact sheets (every held frame of every clip of one character at
+// several angles) and a live looping preview on the real stepped cadence.
+// /anim?who=hero|slime|goblin|wolf&clip=run&angles=0,45,135&scale=3&load=29 (load: hero only)
 import type { RigBank } from '~/game/rig'
 
 definePageMeta({ layout: false })
 const route = useRoute()
+const WHO = ['hero', 'slime', 'goblin', 'wolf']
+const who = computed(() => WHO.includes(String(route.query.who)) ? String(route.query.who) : 'hero')
 const only = computed(() => String(route.query.clip || '').split(',').filter(Boolean))
 const angles = computed(() => String(route.query.angles || '0,45,135').split(',').map(Number))
 const scale = computed(() => Number(route.query.scale || 3))
@@ -27,9 +29,9 @@ function setSheet(name: string, el: unknown) {
 }
 
 onMounted(async () => {
-  const [{ heroBank }, { drawClipSheet, drawPreview }] = await Promise.all([import('~/game/heroAnim'), import('~/game/animsheet')])
-  // ?load=<weapon | wornGearMask << 2> picks a legendary loadout (e.g. 29 = Rootbreaker + all gear)
-  bank = heroBank(Number(route.query.load || 0))
+  const [{ heroBank }, { enemyBank }, { drawClipSheet, drawPreview }] = await Promise.all([import('~/game/heroAnim'), import('~/game/enemyAnim'), import('~/game/animsheet')])
+  // ?load=<weapon | wornGearMask << 2> picks a legendary loadout for the hero (e.g. 29 = Rootbreaker + all gear)
+  bank = who.value === 'hero' ? heroBank(Number(route.query.load || 0)) : enemyBank(who.value as 'slime')
   const all = [...bank.clips.keys()]
   names.value = only.value.length ? all.filter(n => only.value.includes(n)) : all
   if (!names.value.includes(clip.value)) clip.value = names.value[0] ?? 'idle'
@@ -72,9 +74,23 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
           class="block rounded-md [image-rendering:pixelated]"
         />
         <div class="w-72 space-y-4">
-          <h1 class="text-lg font-semibold">
-            Hero animation bench
+          <h1 class="text-lg font-semibold capitalize">
+            {{ who }} animation bench
           </h1>
+          <div class="flex flex-wrap gap-1">
+            <UButton
+              v-for="w in WHO"
+              :key="w"
+              :to="`/anim?who=${w}`"
+              external
+              size="xs"
+              :variant="w === who ? 'solid' : 'outline'"
+              color="neutral"
+              class="capitalize"
+            >
+              {{ w }}
+            </UButton>
+          </div>
           <UFormField label="Clip">
             <USelect
               v-model="clip"

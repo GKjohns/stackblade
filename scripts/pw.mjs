@@ -6,3 +6,5 @@ let pw
 for (const c of candidates) { try { pw = require(c); break } catch {} }
 if (!pw) throw new Error('playwright not found; set PLAYWRIGHT_PATH')
 export const { chromium } = pw
+// Dev server under test (the main checkout runs on 3190; worktrees pick their own port via PORT or BASE_URL).
+export const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3190}`

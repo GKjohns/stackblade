@@ -1,6 +1,6 @@
 // Screenshots /anim contact sheets, one PNG per clip.
-// Usage: node scripts/anim.mjs [outdir] [clips,comma] [angles] [scale]
-import { chromium } from './pw.mjs'
+// Usage: [WHO=slime|goblin|wolf] [PORT=3191] node scripts/anim.mjs [outdir] [clips,comma] [angles] [scale]
+import { BASE, chromium } from './pw.mjs'
 import fs from 'node:fs'
 const out = process.argv[2] || 'verification/anim'
 const clips = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3] : ''
@@ -12,7 +12,7 @@ const page = await browser.newPage({ viewport: { width: 1800, height: 1000 } })
 const errs = []
 page.on('console', m => { if (m.type() === 'error') errs.push(m.text()) })
 page.on('pageerror', e => errs.push(String(e)))
-await page.goto(`http://localhost:3190/anim?angles=${angles}&scale=${scale}${clips ? '&clip=' + clips : ''}`)
+await page.goto(`${BASE}/anim?angles=${angles}&scale=${scale}${clips ? '&clip=' + clips : ''}${process.env.WHO ? '&who=' + process.env.WHO : ''}`)
 await page.waitForFunction(() => window.__animReady, null, { timeout: 90000 })
 const t0 = Date.now()
 for (const el of await page.locator('canvas[data-clip]').all()) {

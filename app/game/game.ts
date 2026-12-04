@@ -3,6 +3,7 @@
 import { makeActor, setState, squash, type Actor } from './actors'
 import type { Ctx, DamageNumber, DebugPop } from './ctx'
 import { ENEMY_STATS, separate, spawnEnemy, updateEnemy } from './enemies'
+import { toCorpse, updateCorpses } from './enemyAnim'
 import { Feel, type FeelSettings, type Tier, type Vec3, type FeedbackOpts } from './feel'
 import { HURT_IFRAMES, makeHeroCtl, updateHero, type HeroCtl, type Swing } from './hero'
 import { Input } from './input'
@@ -44,6 +45,7 @@ export class Game implements Ctx {
   hero!: Actor
   hc!: HeroCtl
   enemies: Actor[] = []
+  corpses: Actor[] = [] // killed enemies playing their death clip (never simulated as enemies)
   numbers: DamageNumber[] = []
   pops: DebugPop[] = []
   wave = 0
@@ -77,6 +79,7 @@ export class Game implements Ctx {
     this.hero.facing = -Math.PI / 2
     this.hc = makeHeroCtl(this.hero.x, this.hero.y)
     this.enemies = []
+    this.corpses = []
     this.numbers = []
     this.pops = []
     this.fx.list = []
@@ -101,6 +104,7 @@ export class Game implements Ctx {
       if (!this.manual) this.step(dt)
       this.renderer.baker.drain(3)
       this.renderer.heroBank.drain(2.5)
+      this.renderer.drainEnemies(1.5)
       this.render()
       this.raf = requestAnimationFrame(tick)
     }
@@ -181,7 +185,9 @@ export class Game implements Ctx {
       updateEnemy(this, e, dt)
     }
     separate(this.enemies)
+    for (const e of this.enemies) if (e.dead) this.corpses.push(toCorpse(e, h))
     this.enemies = this.enemies.filter(e => !e.dead)
+    this.corpses = updateCorpses(this.corpses, dt, this.world)
     this.fx.update(dt)
     for (const n of this.numbers) n.t += dt
     this.numbers = this.numbers.filter(n => n.t < 0.9)
@@ -331,7 +337,7 @@ export class Game implements Ctx {
   render() {
     this.frames++
     this.renderer.render({
-      world: this.world, hero: this.hero, hc: this.hc, enemies: this.enemies, particles: this.fx.list,
+      world: this.world, hero: this.hero, hc: this.hc, enemies: this.enemies, corpses: this.corpses, particles: this.fx.list,
       numbers: this.numbers, pops: this.pops, feel: this.feel, s: this.s, wave: this.wave, kills: this.kills,
       banner: this.banner, over: this.over, overT: this.overT, legend: this.legend
     }, { cx: this.camX, cy: this.camY, angle: this.camAngle, time: this.time, realTime: this.realTime }, this.canvas)
