@@ -51,7 +51,10 @@ export const MAT = {
   empty: 0, leaf: 1, leafB: 2, bark: 3, rock: 4, moss: 5, pine: 6, slime: 7, slimeCore: 8,
   gobSkin: 9, gobCloth: 10, wood: 11, fur: 12, furD: 13, eye: 14, tunic: 15, cape: 16,
   skin: 17, hair: 18, blade: 19, hilt: 20, boot: 21, grass: 22, grassB: 23, berry: 24,
-  stone: 25, mushroom: 26, stem: 27, eyeW: 28, belt: 29, petal: 30, petalB: 31, fang: 32, steel: 33, edge: 34, shine: 35, ruff: 36, birch: 37, leafY: 38
+  stone: 25, mushroom: 26, stem: 27, eyeW: 28, belt: 29, petal: 30, petalB: 31, fang: 32, steel: 33, edge: 34, shine: 35, ruff: 36, birch: 37, leafY: 38,
+  // hero rig
+  hTunic: 39, hTunicD: 40, hTrim: 41, hPants: 42, hBoot: 43, hLeather: 44, hGold: 45, hSkin: 46, hHair: 47,
+  hCape: 48, hCapeIn: 49, hSteel: 50, hBlade: 51, hInk: 52, hWhite: 53, smearW: 54, smearC: 55, smearS: 56, hBlush: 57, hBand: 58
 } as const
 
 export const MATERIALS: Material[] = []
@@ -93,6 +96,27 @@ MATERIALS[MAT.edge] = { ramp: [C.white], emissive: true }
 MATERIALS[MAT.shine] = { ramp: [C.white], emissive: true }
 MATERIALS[MAT.birch] = { ramp: [C.grey3, C.grey1, C.cream, C.white], bias: 0.05 }
 MATERIALS[MAT.leafY] = { ramp: [C.greenD, C.green, C.greenL, C.yellow], bias: -0.04 }
+// Hero rig ramps: every ramp hue-shifts (shadows drift toward navy/plum, lights toward cream/yellow).
+MATERIALS[MAT.hTunic] = { ramp: [C.blue, C.blue, C.sky, C.cyan], bias: 0.1 }
+MATERIALS[MAT.hTunicD] = { ramp: [C.navy, C.grey4, C.blue, C.sky], bias: 0.06 }
+MATERIALS[MAT.hTrim] = { ramp: [C.grey1, C.cream, C.white, C.white], bias: 0.14 }
+MATERIALS[MAT.hPants] = { ramp: [C.grey3, C.grey2, C.grey1, C.white], bias: 0.1 }
+MATERIALS[MAT.hBoot] = { ramp: [C.brown, C.brownL, C.skin, C.tan], bias: 0.08 }
+MATERIALS[MAT.hLeather] = { ramp: [C.brown, C.rust, C.orange, C.tan], bias: 0.1 }
+MATERIALS[MAT.hGold] = { ramp: [C.amber, C.gold, C.yellow, C.white], bias: 0.16 }
+MATERIALS[MAT.hSkin] = { ramp: [C.skin, C.skinL, C.skinL, C.cream], bias: 0.3 }
+MATERIALS[MAT.hHair] = { ramp: [C.rust, C.amber, C.gold, C.gold, C.yellow], bias: 0.12 }
+MATERIALS[MAT.hCape] = { ramp: [C.crimson, C.red, C.red, C.red], bias: -0.08 }
+MATERIALS[MAT.hCapeIn] = { ramp: [C.brownD, C.plum, C.crimson], bias: 0.1 }
+MATERIALS[MAT.hSteel] = { ramp: [C.grey3, C.grey2, C.grey1, C.white, C.white], bias: 0.12 }
+MATERIALS[MAT.hBlade] = { ramp: [C.grey2, C.grey1, C.grey1, C.white], bias: 0.2 }
+MATERIALS[MAT.hInk] = { ramp: [C.ink], emissive: true }
+MATERIALS[MAT.hWhite] = { ramp: [C.white], emissive: true }
+MATERIALS[MAT.smearW] = { ramp: [C.white], emissive: true }
+MATERIALS[MAT.smearC] = { ramp: [C.cyan], emissive: true }
+MATERIALS[MAT.smearS] = { ramp: [C.sky], emissive: true }
+MATERIALS[MAT.hBlush] = { ramp: [C.salmon, C.salmon, C.skinL], bias: 0.2 }
+MATERIALS[MAT.hBand] = { ramp: [C.red, C.red, C.salmon, C.skinL], bias: 0.16 }
 MATERIALS[MAT.ruff] = { ramp: [C.tan, C.skinL, C.cream, C.white], bias: 0.05 }
 
 // Gentle colour grade: lift shadows toward teal/plum, warm the highlights a touch.
