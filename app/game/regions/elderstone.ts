@@ -242,6 +242,15 @@ export const elderstone: RegionDef = {
     wall(c, 1394, 1054, 1398, 994, { gaps: [3.5], posts: 'a' })
     standing(c, 1476, 1008, 1)
 
+    // ============================================================ fallen columns
+    // one in each court and where the stray circle lost its stone, each with its spill of rubble
+    // (fixed spots and phases: they take no dice, so the rest of the Rise keeps its layout)
+    for (const [x, y] of [[1484, 806], [1764, 1016], [1436, 1030], [1532, 944], [1722, 846]] as [number, number][]) {
+      if (!c.place('column', x, y, 3, undefined, { variant: 0, phase: 0 })) continue
+      c.place('rubble', x + 22, y + 5, 0, undefined, { variant: 0, phase: 0 })
+      c.place('rubble', x - 20, y - 7, 0, undefined, { variant: 1, phase: 0 })
+    }
+
     // ============================================================ scraps of old paving in the grass
     for (const [x, y, rx, ry, s] of [
       [1352, 892, 20, 12, 61], [1650, 790, 24, 14, 63], [1890, 920, 16, 22, 65], [1560, 1100, 28, 14, 67],

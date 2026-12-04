@@ -86,14 +86,14 @@ M[EM.reedL] = { ramp: [C.green, C.green, C.greenL, C.greenL], bias: 0.08 }
 M[EM.cattail] = { ramp: [C.brownD, C.brownD, C.brown, C.brown], bias: 0.1 }
 M[EM.lily] = { ramp: [C.greenD, C.green, C.greenL, C.greenL], bias: 0.16 }
 // clipped hedge: flatter and a step bluer than the bush, so a hedge never reads as wild growth
-M[EM.hedge] = { ramp: [C.teal, C.greenD, C.greenD, C.green], bias: 0.1 }
-M[EM.hedgeTop] = { ramp: [C.green, C.green, C.greenL, C.greenL], bias: 0.1 }
+M[EM.hedge] = { ramp: [C.teal, C.greenD, C.green, C.green], bias: 0.12 }
+M[EM.hedgeTop] = { ramp: [C.greenD, C.green, C.green, C.greenL], bias: 0.06 }
 // worked stone: paler and warmer than the boulders
 M[EM.menhir] = { ramp: [C.grey3, C.grey2, C.grey1, C.cream], bias: 0.08 }
 M[EM.menhirD] = { ramp: [C.grey4, C.grey3, C.grey3, C.grey2], bias: 0.04 }
-M[EM.ash] = { ramp: [C.grey4, C.grey3, C.grey3, C.grey2], bias: 0.02 }
+M[EM.ash] = { ramp: [C.grey4, C.grey3, C.grey2, C.grey2], bias: 0.14 }
 M[EM.char] = { ramp: [C.ink, C.ink, C.brownD, C.grey4], bias: 0.02 }
-M[EM.ember] = { ramp: [C.rust], emissive: true }
+M[EM.ember] = { ramp: [C.orange], emissive: true }
 M[EM.canvas] = { ramp: [C.skin, C.tan, C.skinL, C.cream], bias: 0.1 }
 M[EM.blanket] = { ramp: [C.navy, C.blue, C.blue, C.sky], bias: 0.1 }
 M[EM.petalW] = { ramp: [C.grey1, C.white, C.white, C.white], bias: 0.2 }

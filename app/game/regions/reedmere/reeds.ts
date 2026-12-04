@@ -20,18 +20,14 @@ function shore(c: PlaceCtx, x: number, y: number, r: number) {
   return w > 0 && d > 0
 }
 
-function bed(c: PlaceCtx, x: number, y: number, n: number, rad: number, tall = true) {
+// A bed: cattails standing out of a skirt of tussock grass, one reed to two tufts. (A bed of
+// nothing but reeds is a wall: it hides the pools, the mud and whoever is fighting in it.)
+function bed(c: PlaceCtx, x: number, y: number, n: number, rad: number) {
   let put = 0
   for (let m = 0; m < n; m++) {
     const a = c.rng() * 6.283, r = Math.sqrt(c.rng()) * rad
     const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * 0.8
-    // cattails standing out of a skirt of tussock grass: every third member is a reed
-    if (!c.place(m % 3 === 0 ? 'reed' : 'tuft', px, py, 0, { on: ['grass', 'shallow'] })) continue
-    put++
-    if (tall && c.rng() < 0.65) {
-      c.place(m % 3 === 1 ? 'reed' : 'tuft', px + (c.rng() - 0.5) * 9, py - 3 - c.rng() * 2, 0, { on: ['grass', 'shallow'] })
-      if (rad > 9 && c.rng() < 0.5) c.place('tuft', px + (c.rng() - 0.5) * 3, py + 3, 0, { on: ['grass', 'shallow'] })
-    }
+    if (c.place(m % 3 === 0 ? 'reed' : 'tuft', px, py, 0, { on: ['grass', 'shallow'] })) put++
   }
   return put
 }

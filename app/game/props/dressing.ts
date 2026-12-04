@@ -87,7 +87,7 @@ export function hedge(dir: number, seed = 1): VoxelModel {
         // clipped leaves: small tone clusters, never holes
         const cl = hash3(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2), seed + dir)
         const top = z >= N - 2
-        b.set(x, y, z, top ? EM.hedgeTop : EM.hedge, cl < 0.22 ? -1 : cl > 0.8 ? 1 : 0)
+        b.set(x, y, z, top ? EM.hedgeTop : EM.hedge, cl < 0.25 ? -1 : cl > 0.7 ? 1 : 0)
       }
     }
   }
@@ -218,23 +218,24 @@ export function rubble(seed: number, kind = 0): VoxelModel {
 
 // The camp's fire pit: a ring of stones round a bed of ash, two charred logs, a last ember or two.
 export function firepit(): VoxelModel {
-  const W = 28, N = 5, c = (W - 1) / 2
+  const W = 30, N = 4, c = (W - 1) / 2
   const b = new VoxelBuilder(W, W, N)
   for (let y = 0; y < W; y++) {
     for (let x = 0; x < W; x++) {
       const d = Math.hypot(x - c, y - c)
-      if (d > 8.2 || (d > 7 && hash3(x, y, 0, 3) < 0.5)) continue
+      if (d > 9.6 || (d > 8.4 && hash3(x, y, 0, 3) < 0.5)) continue
       const h = hash3(x, y, 1, 3)
       b.set(x, y, 0, h < 0.2 ? EM.char : EM.ash, h > 0.8 ? 1 : h < 0.4 ? -1 : 0)
     }
   }
   b.capsule(c - 5, c - 2, 1, c + 5, c + 2.5, 1, 1.5, 1.3, EM.char)
   b.capsule(c - 3.5, c + 4, 1, c + 3, c - 4.5, 2, 1.4, 1.2, EM.char)
-  for (const [dx, dy] of [[1, 0], [-2, 1], [2, -2], [0, 2]] as [number, number][]) b.set(c + dx, c + dy, 1, EM.ember)
-  for (let k = 0; k < 10; k++) {
-    const a = k / 10 * Math.PI * 2 + 0.2, r = 10.4 + hash3(k, 1, 1) * 0.8
-    const s = 2 + hash3(k, 2, 1) * 0.9
-    b.ellipsoid(c + Math.cos(a) * r, c + Math.sin(a) * r, 0, s, s * 0.9, 2.6 + hash3(k, 3, 1) * 1.2, k % 3 === 0 ? EM.rockD : EM.rock)
+  for (const [dx, dy, z] of [[1, 0, 3], [-2, 1, 2], [3, -3, 2], [0, 5, 0], [-5, -3, 0]] as [number, number, number][]) b.set(c + dx, c + dy, z, EM.ember)
+  // low stones, set apart, so the ash shows between and over them
+  for (let k = 0; k < 9; k++) {
+    const a = k / 9 * Math.PI * 2 + 0.2, r = 11.6 + hash3(k, 1, 1) * 0.8
+    const s = 1.7 + hash3(k, 2, 1) * 0.7
+    b.ellipsoid(c + Math.cos(a) * r, c + Math.sin(a) * r, 0, s, s * 0.9, 1.6 + hash3(k, 3, 1) * 0.9, k % 3 === 0 ? EM.rockD : EM.rock)
   }
   return b.build('firepit')
 }

@@ -37,7 +37,7 @@ export const PROP_INFO: Record<PropType, { r: number, variants: number, tall?: b
   plankBridge: { r: 0, variants: 1 },
   plankRail: { r: 0, variants: 1 },
   logBridge: { r: 0, variants: 1 },
-  reed: { r: 0, variants: 3 }, // cattails: 0 tall, 1 medium, 2 leaves only
+  reed: { r: 0, variants: 3, tall: true }, // cattails: 0 tall, 1 medium, 2 leaves only
   lily: { r: 0, variants: 3, flat: true }, // pads for shallow water: 0 one pad, 1 two small, 2 pad with a blossom
   hedge: { r: 8, variants: 4, tall: true }, // clipped box hedge; the variant is its run: 0 E-W, 1 NE-SW, 2 N-S, 3 NW-SE (hedgeVariant)
   pillar: { r: 6, variants: 3, tall: true }, // 0 tall standing stone, 1 squat standing stone, 2 broken squared pillar

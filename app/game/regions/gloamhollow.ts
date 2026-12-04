@@ -71,7 +71,7 @@ export const gloamhollow: RegionDef = {
       const len = Math.hypot(n[0] - x, n[1] - y), steps = Math.max(2, Math.round(len / 16))
       for (let j = 0; j < steps; j++) {
         const f = (j + 0.5) / steps
-        c.firefly(x + (n[0] - x) * f, y + (n[1] - y) * f, 2, C.yellow, { size: 2, height: [2, 8], spread: [9, 7], colors: [C.yellow, C.cyan] })
+        c.firefly(x + (n[0] - x) * f, y + (n[1] - y) * f, 3, C.yellow, { size: 2, height: [2, 8], spread: [9, 7], colors: [C.yellow, C.cyan] })
       }
     }
   }

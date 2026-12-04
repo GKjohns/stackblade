@@ -88,8 +88,8 @@ export const capring: RegionDef = {
       if (k % 2 === 1) c.add('flower', x + hnx * side * 9, y + hny * side * 9, { variant: k % 2, shade: 0 })
     }
     for (let k = 0; k <= 6; k++) c.reserve(hx0 + (hx1 - hx0) * k / 6 + hnx * side * 14, hy0 + (hy1 - hy0) * k / 6 + hny * side * 14, 20, true)
-    // and the Deepwood's trunks off its far side: a crown reaches 40 px up the screen, so anything
-    // rooted just south-east of the hedge would roof it
-    for (let k = 0; k <= 6; k++) c.reserve(hx0 + (hx1 - hx0) * k / 6 - hnx * side * 22, hy0 + (hy1 - hy0) * k / 6 - hny * side * 22, 30, true)
+    // and the Deepwood's trunks off its far side: an oak's crown stands 60 px up the screen, so
+    // anything rooted within about 70 px south-east of the hedge would roof it
+    for (let k = -1; k <= 7; k++) c.reserve(hx0 + (hx1 - hx0) * k / 6 - hnx * side * 34, hy0 + (hy1 - hy0) * k / 6 - hny * side * 34, 40, true)
   }
 }

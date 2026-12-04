@@ -747,7 +747,7 @@ export class Renderer {
       if (X0 > X1 || Y0 > Y1) continue
       let amp = L.k
       if (L.pulse) amp *= 1 - L.pulse * (calm ? 0.25 : 0.5) * (1 + Math.sin(t * L.hz * 6.283 + L.phase))
-      if (L.flicker && !calm) amp *= 1 - L.flicker * vnoise(t * 2.6, L.phase * 9, 31)
+      if (L.flicker && !calm) amp *= 1 - L.flicker * vnoise(t * 1.6, L.phase * 9, 31) // about 1.6 turns a second, smooth
       const rgb = PAL_RGB[L.color]!
       const ar = rgb[0] * amp * 0.5 / 3, ag = rgb[1] * amp * 0.5 / 3, ab = rgb[2] * amp * 0.5 / 3
       const irx = 1 / L.r, iry = 1 / L.ry
