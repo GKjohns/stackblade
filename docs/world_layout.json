@@ -1,0 +1,2075 @@
+{
+  "version": 1,
+  "units": "world px; origin top-left; +x east, +y south (same as world.ts today)",
+  "world": {
+    "width": 2048,
+    "height": 1792,
+    "currentWorld": 768,
+    "borderThicket": 90,
+    "note": "Both dims replace the single WORLD constant. Width is a power of two so ground lookups can use (y << 11) | x."
+  },
+  "reference": {
+    "viewBuffer": [
+      384,
+      216
+    ],
+    "runSpeed": 82,
+    "hopRange": 38,
+    "hopRangeWithHarefoot": 75,
+    "coyoteMs": 100,
+    "coyotePx": 8
+  },
+  "player": {
+    "start": [
+      520,
+      1000
+    ],
+    "facing": "east",
+    "region": "wakeglade"
+  },
+  "regionAssignment": "A pixel belongs to the walkable region with the smallest normalised ellipse distance d = ((x-cx)/rx)^2 + ((y-cy)/ry)^2 below 1 + edgeNoise*(vnoise-0.5)*2; higher `priority` wins overlaps. Dither tones across d in 0.88..1.0 so borders stipple instead of cutting. Anything else is deepwood unless inside a path corridor, a connector, or the river bank strip.",
+  "regions": [
+    {
+      "id": "wakeglade",
+      "name": "Waking Glade",
+      "shape": {
+        "type": "ellipse",
+        "cx": 520,
+        "cy": 980,
+        "rx": 260,
+        "ry": 220
+      },
+      "edgeNoise": 0.08,
+      "look": "The original clearing: open sunlit grass, a few big oaks for cover, mixed groves, sun pools and flower beds.",
+      "ground": {
+        "tones": [
+          "greenD",
+          "green",
+          "greenL",
+          "yellow"
+        ],
+        "bias": 0.0,
+        "sunPools": 5,
+        "glyphDensity": 0.62,
+        "flecks": [
+          [
+            "yellow",
+            0.0002
+          ],
+          [
+            "white",
+            0.0002
+          ],
+          [
+            "salmon",
+            0.0002
+          ]
+        ]
+      },
+      "propShade": 0,
+      "props": [
+        {
+          "mode": "clump",
+          "clumpsPer100k": 2.2,
+          "perClump": [
+            2,
+            3
+          ],
+          "radius": 22,
+          "mix": {
+            "oak": 0.5,
+            "birch": 0.25,
+            "pine": 0.25
+          },
+          "minSep": 60,
+          "understory": {
+            "bush": 1,
+            "fern": 3,
+            "tuft": 5,
+            "flower": 1
+          },
+          "keepClearOf": [
+            [
+              520,
+              1000,
+              70
+            ]
+          ]
+        },
+        {
+          "mode": "scatter",
+          "prop": "oak",
+          "per10k": 0.1,
+          "minSep": 90
+        },
+        {
+          "mode": "scatter",
+          "prop": "bush",
+          "per10k": 0.45,
+          "minSep": 26
+        },
+        {
+          "mode": "scatter",
+          "prop": "rock",
+          "per10k": 0.3,
+          "minSep": 24
+        },
+        {
+          "mode": "scatter",
+          "prop": "rockB",
+          "per10k": 0.12,
+          "minSep": 40
+        },
+        {
+          "mode": "scatter",
+          "prop": "stump",
+          "per10k": 0.15,
+          "minSep": 26
+        },
+        {
+          "mode": "scatter",
+          "prop": "log",
+          "per10k": 0.1,
+          "minSep": 30
+        },
+        {
+          "mode": "scatter",
+          "prop": "shroom",
+          "per10k": 0.3,
+          "minSep": 8
+        },
+        {
+          "mode": "clump",
+          "clumpsPer100k": 11,
+          "perClump": [
+            3,
+            6
+          ],
+          "radius": 9,
+          "mix": {
+            "tuft": 1.0
+          },
+          "minSep": 0
+        },
+        {
+          "mode": "sunPoolBeds",
+          "prop": "flower",
+          "bedsPerPool": 2,
+          "perBed": 5
+        },
+        {
+          "mode": "edge",
+          "prop": "fern",
+          "per100pxEdge": 1.8,
+          "inset": [
+            0,
+            45
+          ]
+        }
+      ],
+      "enemies": {
+        "maxAlive": 2,
+        "respawnS": 25,
+        "groupSize": [
+          1,
+          2
+        ],
+        "table": {
+          "slime": 1.0
+        },
+        "safeZone": [
+          520,
+          1000,
+          170
+        ],
+        "note": "Nothing spawns until the first shrine is claimed; slimes only, never inside the safe zone."
+      }
+    },
+    {
+      "id": "palewood",
+      "name": "Palewood",
+      "shape": {
+        "type": "ellipse",
+        "cx": 420,
+        "cy": 440,
+        "rx": 310,
+        "ry": 250
+      },
+      "edgeNoise": 0.08,
+      "look": "Bright birch glade. Pale trunks in tight stands of 4-7 with wide grassy aisles between them, petals on the ground, flower drifts, almost no bushes so sightlines stay long.",
+      "ground": {
+        "tones": [
+          "green",
+          "greenL",
+          "greenL",
+          "yellow"
+        ],
+        "bias": 0.15,
+        "sunPools": 7,
+        "glyphDensity": 0.5,
+        "flecks": [
+          [
+            "cream",
+            0.0012
+          ],
+          [
+            "white",
+            0.0008
+          ],
+          [
+            "yellow",
+            0.0006
+          ]
+        ]
+      },
+      "propShade": 0,
+      "props": [
+        {
+          "mode": "clump",
+          "clumpsPer100k": 5.5,
+          "perClump": [
+            4,
+            7
+          ],
+          "radius": 34,
+          "mix": {
+            "birch": 0.9,
+            "oak": 0.1
+          },
+          "minSep": 85,
+          "treeSep": 17,
+          "understory": {
+            "fern": 2,
+            "tuft": 4,
+            "flower": 3
+          }
+        },
+        {
+          "mode": "scatter",
+          "prop": "birch",
+          "per10k": 0.12,
+          "minSep": 60
+        },
+        {
+          "mode": "scatter",
+          "prop": "stump",
+          "per10k": 0.12,
+          "minSep": 30
+        },
+        {
+          "mode": "scatter",
+          "prop": "rock",
+          "per10k": 0.12,
+          "minSep": 30
+        },
+        {
+          "mode": "clump",
+          "clumpsPer100k": 9,
+          "perClump": [
+            5,
+            9
+          ],
+          "radius": 14,
+          "mix": {
+            "flower": 0.7,
+            "tuft": 0.3
+          },
+          "minSep": 0
+        },
+        {
+          "mode": "scatter",
+          "prop": "bush",
+          "per10k": 0.1,
+          "minSep": 40
+        }
+      ],
+      "enemies": {
+        "maxAlive": 3,
+        "respawnS": 18,
+        "groupSize": [
+          1,
+          2
+        ],
+        "table": {
+          "slime": 0.7,
+          "goblin": 0.3
+        }
+      }
+    },
+    {
+      "id": "gloamhollow",
+      "name": "Gloamhollow",
+      "shape": {
+        "type": "ellipse",
+        "cx": 1560,
+        "cy": 390,
+        "rx": 330,
+        "ry": 250
+      },
+      "edgeNoise": 0.1,
+      "look": "Dark pine hollow. Close-set pines in long bands with narrow winding aisles, deep teal floor, needle litter, ferns and mushrooms everywhere, everything one or two shade steps down. One moonlit opening around the Lantern Pine.",
+      "ground": {
+        "tones": [
+          "teal",
+          "teal",
+          "greenD",
+          "green"
+        ],
+        "bias": -0.3,
+        "sunPools": 1,
+        "sunPoolAt": [
+          [
+            1560,
+            390,
+            60,
+            46
+          ]
+        ],
+        "glyphDensity": 0.25,
+        "flecks": [
+          [
+            "brown",
+            0.02
+          ],
+          [
+            "rust",
+            0.008
+          ],
+          [
+            "brownD",
+            0.006
+          ]
+        ]
+      },
+      "propShade": 1,
+      "props": [
+        {
+          "mode": "clump",
+          "clumpsPer100k": 7.5,
+          "perClump": [
+            5,
+            9
+          ],
+          "radius": 44,
+          "mix": {
+            "pine": 0.85,
+            "oak": 0.15
+          },
+          "minSep": 95,
+          "treeSep": 18,
+          "shade": 2,
+          "understory": {
+            "fern": 5,
+            "shroom": 2,
+            "bush": 1
+          },
+          "keepClearOf": [
+            [
+              1560,
+              390,
+              70
+            ]
+          ]
+        },
+        {
+          "mode": "scatter",
+          "prop": "pine",
+          "per10k": 0.25,
+          "minSep": 40,
+          "shade": 1,
+          "keepClearOf": [
+            [
+              1560,
+              390,
+              70
+            ]
+          ]
+        },
+        {
+          "mode": "scatter",
+          "prop": "fern",
+          "per10k": 2.2,
+          "minSep": 7
+        },
+        {
+          "mode": "scatter",
+          "prop": "shroom",
+          "per10k": 0.8,
+          "minSep": 8
+        },
+        {
+          "mode": "scatter",
+          "prop": "log",
+          "per10k": 0.18,
+          "minSep": 30
+        },
+        {
+          "mode": "scatter",
+          "prop": "stump",
+          "per10k": 0.2,
+          "minSep": 26
+        },
+        {
+          "mode": "scatter",
+          "prop": "rock",
+          "per10k": 0.2,
+          "minSep": 24
+        }
+      ],
+      "enemies": {
+        "maxAlive": 4,
+        "respawnS": 14,
+        "groupSize": [
+          2,
+          3
+        ],
+        "table": {
+          "wolf": 0.7,
+          "goblin": 0.3
+        },
+        "note": "Wolves come as a pack of 2-3."
+      }
+    },
+    {
+      "id": "elderstone",
+      "name": "Elderstone Rise",
+      "shape": {
+        "type": "ellipse",
+        "cx": 1590,
+        "cy": 930,
+        "rx": 300,
+        "ry": 215
+      },
+      "edgeNoise": 0.07,
+      "look": "Mossy boulder field and old ruins. Bare flagstone patches in the grass, boulders in rows that read as fallen walls, small rocks as rubble, a few wind-bent oaks. The Cold Hearth standing-stone ring is the centrepiece.",
+      "ground": {
+        "tones": [
+          "greenD",
+          "green",
+          "green",
+          "greenL"
+        ],
+        "bias": -0.05,
+        "sunPools": 2,
+        "glyphDensity": 0.4,
+        "flecks": [
+          [
+            "grey1",
+            0.003
+          ],
+          [
+            "grey3",
+            0.004
+          ]
+        ],
+        "patches": {
+          "kind": "flagstone",
+          "colors": [
+            "grey3",
+            "grey2",
+            "grey4"
+          ],
+          "coverage": 0.22,
+          "scale": 70,
+          "note": "walkable; fbm threshold, hard stippled edge, moss (greenD) cracks"
+        }
+      },
+      "propShade": 0,
+      "props": [
+        {
+          "mode": "wallLines",
+          "prop": "rockB",
+          "lines": 7,
+          "length": [
+            70,
+            150
+          ],
+          "spacing": 30,
+          "gapEvery": 3,
+          "note": "rows of boulders = ruined walls; leave a 1-boulder gap every ~3 so nothing is sealed"
+        },
+        {
+          "mode": "clump",
+          "clumpsPer100k": 6,
+          "perClump": [
+            3,
+            6
+          ],
+          "radius": 20,
+          "mix": {
+            "rock": 1.0
+          },
+          "minSep": 50
+        },
+        {
+          "mode": "scatter",
+          "prop": "rockB",
+          "per10k": 0.25,
+          "minSep": 44
+        },
+        {
+          "mode": "scatter",
+          "prop": "oak",
+          "per10k": 0.18,
+          "minSep": 70
+        },
+        {
+          "mode": "scatter",
+          "prop": "bush",
+          "per10k": 0.25,
+          "minSep": 30
+        },
+        {
+          "mode": "scatter",
+          "prop": "stump",
+          "per10k": 0.1,
+          "minSep": 30
+        },
+        {
+          "mode": "scatter",
+          "prop": "fern",
+          "per10k": 0.7,
+          "minSep": 8,
+          "near": "rockB"
+        },
+        {
+          "mode": "clump",
+          "clumpsPer100k": 7,
+          "perClump": [
+            3,
+            5
+          ],
+          "radius": 9,
+          "mix": {
+            "tuft": 1.0
+          },
+          "minSep": 0
+        }
+      ],
+      "enemies": {
+        "maxAlive": 4,
+        "respawnS": 16,
+        "groupSize": [
+          2,
+          3
+        ],
+        "table": {
+          "goblin": 0.8,
+          "wolf": 0.2
+        },
+        "avoid": [
+          [
+            1680,
+            900,
+            120
+          ]
+        ],
+        "note": "Ambient spawns stay out of the Cold Hearth; that fight is the scripted guard encounter."
+      }
+    },
+    {
+      "id": "larksward",
+      "name": "Larksward",
+      "shape": {
+        "type": "ellipse",
+        "cx": 1500,
+        "cy": 1470,
+        "rx": 340,
+        "ry": 200
+      },
+      "edgeNoise": 0.06,
+      "look": "Wide sunlit meadow. Brightest ground in the game, tall grass and flower drifts, almost treeless: the lone Hare Oak on a low rise and three or four small copses at the rim. The place to stretch your legs.",
+      "ground": {
+        "tones": [
+          "green",
+          "greenL",
+          "yellow",
+          "yellow"
+        ],
+        "bias": 0.25,
+        "sunPools": 0,
+        "glyphDensity": 0.85,
+        "flecks": [
+          [
+            "white",
+            0.0015
+          ],
+          [
+            "salmon",
+            0.001
+          ],
+          [
+            "pink",
+            0.0008
+          ],
+          [
+            "yellow",
+            0.002
+          ]
+        ]
+      },
+      "propShade": 0,
+      "props": [
+        {
+          "mode": "clump",
+          "clumpsPer100k": 1.6,
+          "perClump": [
+            2,
+            4
+          ],
+          "radius": 24,
+          "mix": {
+            "oak": 0.6,
+            "birch": 0.4
+          },
+          "minSep": 160,
+          "rimOnly": 0.6,
+          "understory": {
+            "bush": 1,
+            "tuft": 4
+          }
+        },
+        {
+          "mode": "clump",
+          "clumpsPer100k": 22,
+          "perClump": [
+            4,
+            8
+          ],
+          "radius": 12,
+          "mix": {
+            "tuft": 0.75,
+            "flower": 0.25
+          },
+          "minSep": 0
+        },
+        {
+          "mode": "clump",
+          "clumpsPer100k": 8,
+          "perClump": [
+            6,
+            12
+          ],
+          "radius": 18,
+          "mix": {
+            "flower": 1.0
+          },
+          "minSep": 0
+        },
+        {
+          "mode": "scatter",
+          "prop": "rock",
+          "per10k": 0.08,
+          "minSep": 40
+        },
+        {
+          "mode": "scatter",
+          "prop": "bush",
+          "per10k": 0.12,
+          "minSep": 40
+        }
+      ],
+      "enemies": {
+        "maxAlive": 3,
+        "respawnS": 20,
+        "groupSize": [
+          1,
+          3
+        ],
+        "table": {
+          "wolf": 0.4,
+          "slime": 0.3,
+          "goblin": 0.3
+        },
+        "avoid": [
+          [
+            1620,
+            1500,
+            90
+          ]
+        ]
+      }
+    },
+    {
+      "id": "capring",
+      "name": "Capring Dell",
+      "shape": {
+        "type": "ellipse",
+        "cx": 600,
+        "cy": 1500,
+        "rx": 260,
+        "ry": 185
+      },
+      "edgeNoise": 0.09,
+      "look": "Damp mushroom dell under old oaks. Dim loamy floor, spore-coloured flecks, fairy rings of mushrooms (the Grand Ring in the middle), rotting logs and stumps, ferns in drifts.",
+      "ground": {
+        "tones": [
+          "teal",
+          "greenD",
+          "green",
+          "greenL"
+        ],
+        "bias": -0.12,
+        "sunPools": 1,
+        "sunPoolAt": [
+          [
+            600,
+            1500,
+            56,
+            44
+          ]
+        ],
+        "glyphDensity": 0.35,
+        "flecks": [
+          [
+            "plum",
+            0.002
+          ],
+          [
+            "pink",
+            0.0012
+          ],
+          [
+            "salmon",
+            0.001
+          ]
+        ],
+        "patches": {
+          "kind": "loam",
+          "colors": [
+            "brownD",
+            "brown"
+          ],
+          "coverage": 0.15,
+          "scale": 50
+        }
+      },
+      "propShade": 1,
+      "props": [
+        {
+          "mode": "clump",
+          "clumpsPer100k": 3.2,
+          "perClump": [
+            2,
+            4
+          ],
+          "radius": 26,
+          "mix": {
+            "oak": 0.85,
+            "birch": 0.15
+          },
+          "minSep": 95,
+          "understory": {
+            "fern": 4,
+            "shroom": 3,
+            "bush": 1
+          },
+          "keepClearOf": [
+            [
+              600,
+              1500,
+              70
+            ]
+          ]
+        },
+        {
+          "mode": "ring",
+          "prop": "shroom",
+          "rings": 6,
+          "radius": [
+            14,
+            22
+          ],
+          "count": [
+            8,
+            12
+          ],
+          "keepClearOf": [
+            [
+              600,
+              1500,
+              70
+            ]
+          ],
+          "note": "small fairy rings; open in the middle"
+        },
+        {
+          "mode": "scatter",
+          "prop": "shroom",
+          "per10k": 1.2,
+          "minSep": 8
+        },
+        {
+          "mode": "scatter",
+          "prop": "log",
+          "per10k": 0.35,
+          "minSep": 30
+        },
+        {
+          "mode": "scatter",
+          "prop": "stump",
+          "per10k": 0.35,
+          "minSep": 26
+        },
+        {
+          "mode": "scatter",
+          "prop": "fern",
+          "per10k": 1.6,
+          "minSep": 7
+        },
+        {
+          "mode": "scatter",
+          "prop": "bush",
+          "per10k": 0.3,
+          "minSep": 28
+        }
+      ],
+      "enemies": {
+        "maxAlive": 4,
+        "respawnS": 15,
+        "groupSize": [
+          2,
+          4
+        ],
+        "table": {
+          "slime": 1.0
+        },
+        "note": "Slime country: they well up in groups."
+      }
+    },
+    {
+      "id": "reedmere",
+      "name": "Reedmere",
+      "shape": {
+        "type": "ellipse",
+        "cx": 1020,
+        "cy": 1390,
+        "rx": 190,
+        "ry": 170
+      },
+      "edgeNoise": 0.08,
+      "priority": 1,
+      "look": "Riverbank marsh where the Runnel spreads out and goes shallow. Mud flats, ankle-deep pools you splash through, reeds (tuft props, dense), drowned logs, a few stones. No trees inside, so it reads as a bright gap in the forest.",
+      "ground": {
+        "tones": [
+          "greenD",
+          "green",
+          "greenL",
+          "greenL"
+        ],
+        "bias": 0.0,
+        "sunPools": 0,
+        "glyphDensity": 0.5,
+        "flecks": [
+          [
+            "brownL",
+            0.004
+          ]
+        ],
+        "patches": {
+          "kind": "mud",
+          "colors": [
+            "brownD",
+            "brown",
+            "brownL"
+          ],
+          "coverage": 0.3,
+          "scale": 40
+        },
+        "pools": {
+          "kind": "shallow",
+          "coverage": 0.12,
+          "scale": 36,
+          "note": "extra Kind.Shallow puddles off the river, purely wadeable"
+        }
+      },
+      "propShade": 0,
+      "props": [
+        {
+          "mode": "clump",
+          "clumpsPer100k": 40,
+          "perClump": [
+            4,
+            8
+          ],
+          "radius": 10,
+          "mix": {
+            "tuft": 1.0
+          },
+          "minSep": 0,
+          "note": "reeds; allowed in shallows"
+        },
+        {
+          "mode": "scatter",
+          "prop": "log",
+          "per10k": 0.4,
+          "minSep": 30
+        },
+        {
+          "mode": "scatter",
+          "prop": "rock",
+          "per10k": 0.3,
+          "minSep": 24
+        },
+        {
+          "mode": "scatter",
+          "prop": "bush",
+          "per10k": 0.2,
+          "minSep": 30
+        },
+        {
+          "mode": "scatter",
+          "prop": "fern",
+          "per10k": 0.6,
+          "minSep": 8
+        }
+      ],
+      "enemies": {
+        "maxAlive": 3,
+        "respawnS": 18,
+        "groupSize": [
+          1,
+          3
+        ],
+        "table": {
+          "slime": 0.8,
+          "wolf": 0.2
+        }
+      }
+    },
+    {
+      "id": "owlshush",
+      "name": "Owl's Hush",
+      "hidden": true,
+      "shape": {
+        "type": "ellipse",
+        "cx": 1850,
+        "cy": 640,
+        "rx": 66,
+        "ry": 56
+      },
+      "edgeNoise": 0.04,
+      "priority": 2,
+      "look": "A round moonlit lawn inside an unbroken ring of the tallest pines. Pale grass, white flowers, drifting fireflies, total quiet.",
+      "ground": {
+        "tones": [
+          "greenD",
+          "green",
+          "greenL",
+          "greenL"
+        ],
+        "bias": 0.1,
+        "sunPools": 1,
+        "sunPoolAt": [
+          [
+            1850,
+            640,
+            50,
+            42
+          ]
+        ],
+        "glyphDensity": 0.4,
+        "flecks": [
+          [
+            "white",
+            0.003
+          ],
+          [
+            "cyan",
+            0.001
+          ]
+        ]
+      },
+      "propShade": 0,
+      "props": [
+        {
+          "mode": "rimRing",
+          "prop": "pine",
+          "spacing": 17,
+          "shade": 1,
+          "gapAt": [
+            [
+              1812,
+              612,
+              16
+            ]
+          ],
+          "note": "the ring wall; the only opening is the gap connector"
+        },
+        {
+          "mode": "clump",
+          "clumpsPer100k": 60,
+          "perClump": [
+            4,
+            7
+          ],
+          "radius": 10,
+          "mix": {
+            "flower": 0.6,
+            "tuft": 0.4
+          },
+          "minSep": 0,
+          "keepClearOf": [
+            [
+              1850,
+              640,
+              24
+            ]
+          ]
+        }
+      ],
+      "enemies": {
+        "maxAlive": 0,
+        "table": {}
+      }
+    },
+    {
+      "id": "mooncove",
+      "name": "Mooncove",
+      "hidden": true,
+      "shape": {
+        "type": "ellipse",
+        "cx": 955,
+        "cy": 1640,
+        "rx": 78,
+        "ry": 44
+      },
+      "edgeNoise": 0.04,
+      "priority": 2,
+      "look": "A sliver of shaded bank on the still pool. Dark grass, glowing mushrooms, the stepping stones leading out to Thorn Eyot.",
+      "ground": {
+        "tones": [
+          "teal",
+          "greenD",
+          "green",
+          "green"
+        ],
+        "bias": -0.15,
+        "sunPools": 0,
+        "glyphDensity": 0.3,
+        "flecks": [
+          [
+            "cyan",
+            0.0015
+          ],
+          [
+            "plum",
+            0.001
+          ]
+        ]
+      },
+      "propShade": 1,
+      "props": [
+        {
+          "mode": "scatter",
+          "prop": "shroom",
+          "per10k": 6,
+          "minSep": 8
+        },
+        {
+          "mode": "scatter",
+          "prop": "fern",
+          "per10k": 5,
+          "minSep": 7
+        },
+        {
+          "mode": "scatter",
+          "prop": "rock",
+          "per10k": 1.0,
+          "minSep": 24
+        }
+      ],
+      "enemies": {
+        "maxAlive": 0,
+        "table": {}
+      }
+    }
+  ],
+  "background": {
+    "id": "deepwood",
+    "name": "The Deepwood",
+    "walkable": false,
+    "look": "Everything not inside a region, path corridor or riverbank strip. Dark forest floor, trees packed shoulder to shoulder. Impassable (walk mask), same role as the old forest wall.",
+    "ground": {
+      "tones": [
+        "teal",
+        "greenD"
+      ],
+      "flecks": [
+        [
+          "brown",
+          0.025
+        ],
+        [
+          "rust",
+          0.01
+        ]
+      ]
+    },
+    "props": [
+      {
+        "mode": "poisson",
+        "mix": {
+          "oak": 0.55,
+          "pine": 0.3,
+          "birch": 0.15
+        },
+        "minSep": 24,
+        "onlyWithinPxOfWalkable": 230,
+        "shadeByDepth": [
+          35,
+          95
+        ],
+        "note": "Same recipe as today's wall. Skip anything farther than 230 px from walkable ground: it can never be on screen."
+      },
+      {
+        "mode": "edge",
+        "prop": "bush",
+        "per100pxEdge": 2.2,
+        "inset": [
+          -4,
+          40
+        ]
+      },
+      {
+        "mode": "edge",
+        "prop": "fern",
+        "per100pxEdge": 2.0,
+        "inset": [
+          -30,
+          10
+        ]
+      }
+    ]
+  },
+  "river": {
+    "name": "The Runnel",
+    "model": "x = f(y): single-valued in y, flows north to south. Interpolate x, half and deepHalf between points with a smooth (cosine or Catmull-Rom) curve, then add the old small wobble (10*sin(y/23+1.3)).",
+    "fields": {
+      "y": "world y",
+      "x": "centre x",
+      "half": "half-width of all water (shallow + deep)",
+      "deepHalf": "half-width of the deep channel in the middle; 0 = wadeable all the way"
+    },
+    "points": [
+      {
+        "y": 0,
+        "x": 1000,
+        "half": 26,
+        "deepHalf": 11
+      },
+      {
+        "y": 120,
+        "x": 1030,
+        "half": 26,
+        "deepHalf": 11
+      },
+      {
+        "y": 190,
+        "x": 1045,
+        "half": 30,
+        "deepHalf": 12,
+        "note": "Otter Stones"
+      },
+      {
+        "y": 340,
+        "x": 985,
+        "half": 24,
+        "deepHalf": 10
+      },
+      {
+        "y": 450,
+        "x": 1020,
+        "half": 30,
+        "deepHalf": 9
+      },
+      {
+        "y": 470,
+        "x": 1026,
+        "half": 40,
+        "deepHalf": 0,
+        "note": "Broadford begins"
+      },
+      {
+        "y": 530,
+        "x": 1036,
+        "half": 40,
+        "deepHalf": 0,
+        "note": "Broadford ends"
+      },
+      {
+        "y": 552,
+        "x": 1045,
+        "half": 30,
+        "deepHalf": 9
+      },
+      {
+        "y": 640,
+        "x": 1085,
+        "half": 26,
+        "deepHalf": 11
+      },
+      {
+        "y": 740,
+        "x": 1070,
+        "half": 24,
+        "deepHalf": 10,
+        "note": "Fallen Pine"
+      },
+      {
+        "y": 860,
+        "x": 1010,
+        "half": 27,
+        "deepHalf": 11
+      },
+      {
+        "y": 980,
+        "x": 990,
+        "half": 26,
+        "deepHalf": 11,
+        "note": "Oldplank Bridge"
+      },
+      {
+        "y": 1120,
+        "x": 1035,
+        "half": 28,
+        "deepHalf": 11
+      },
+      {
+        "y": 1240,
+        "x": 1020,
+        "half": 44,
+        "deepHalf": 9,
+        "note": "Reedmere begins"
+      },
+      {
+        "y": 1285,
+        "x": 1012,
+        "half": 66,
+        "deepHalf": 0,
+        "note": "Reedmere Shallows begin"
+      },
+      {
+        "y": 1340,
+        "x": 1010,
+        "half": 72,
+        "deepHalf": 0
+      },
+      {
+        "y": 1400,
+        "x": 1022,
+        "half": 66,
+        "deepHalf": 0,
+        "note": "Reedmere Shallows end"
+      },
+      {
+        "y": 1460,
+        "x": 1040,
+        "half": 44,
+        "deepHalf": 9
+      },
+      {
+        "y": 1540,
+        "x": 1072,
+        "half": 32,
+        "deepHalf": 11
+      },
+      {
+        "y": 1575,
+        "x": 1085,
+        "half": 34,
+        "deepHalf": 12
+      },
+      {
+        "y": 1600,
+        "x": 1092,
+        "half": 62,
+        "deepHalf": 62,
+        "note": "Moonmere pool: deep bank to bank"
+      },
+      {
+        "y": 1650,
+        "x": 1097,
+        "half": 73,
+        "deepHalf": 73
+      },
+      {
+        "y": 1700,
+        "x": 1100,
+        "half": 62,
+        "deepHalf": 62
+      },
+      {
+        "y": 1740,
+        "x": 1098,
+        "half": 30,
+        "deepHalf": 12
+      },
+      {
+        "y": 1792,
+        "x": 1090,
+        "half": 26,
+        "deepHalf": 11
+      }
+    ],
+    "islands": [
+      {
+        "id": "thorn_eyot",
+        "name": "Thorn Eyot",
+        "cx": 1122,
+        "cy": 1650,
+        "rx": 22,
+        "ry": 20,
+        "ground": "grass",
+        "note": "Overrides water. Keep it prop-free except tufts/flowers at the rim."
+      }
+    ],
+    "bankStrip": {
+      "width": 34,
+      "note": "Walkable strip along both banks for the whole river so you can follow the water, except inside bankBreaks."
+    },
+    "bankBreaks": [
+      {
+        "yFrom": 1578,
+        "yTo": 1792,
+        "sides": [
+          "west",
+          "east"
+        ],
+        "note": "Deepwood comes down to the water around Moonmere. The only dry access is Mooncove."
+      }
+    ]
+  },
+  "water": {
+    "shallow": {
+      "walkable": true,
+      "speedMul": 0.7,
+      "fx": "splash ring every 0.25 s",
+      "enemiesCanEnter": true
+    },
+    "deep": {
+      "maxWidthOutsidePool": 24,
+      "hopClears": true
+    },
+    "dunk": {
+      "damageHearts": 0.5,
+      "lethal": false,
+      "respawn": "last dry-ground, stone or bridge position (hc.safeX/safeY), facing the water",
+      "iframesS": 0.85
+    }
+  },
+  "crossings": [
+    {
+      "id": "otter_stones",
+      "name": "Otter Stones",
+      "type": "stepping_stones",
+      "x": 1045,
+      "y": 190,
+      "width": 30,
+      "stones": [
+        {
+          "x": 1045,
+          "y": 190,
+          "r": 7
+        }
+      ],
+      "hopRequired": false,
+      "note": "Shallows both sides, 24 px deep channel with one stone in the middle: 5 px gaps, inside coyote time, so you can simply run across."
+    },
+    {
+      "id": "broadford",
+      "name": "Broadford",
+      "type": "ford",
+      "x": 1031,
+      "y": 500,
+      "width": 60,
+      "hopRequired": false,
+      "note": "No deep water for 60 px of river length. Wade straight across (70% speed, splashes). Cairn on each bank."
+    },
+    {
+      "id": "fallen_pine",
+      "name": "Fallen Pine",
+      "type": "log_bridge",
+      "x": 1070,
+      "y": 740,
+      "width": 16,
+      "length": 64,
+      "angle": 0,
+      "hopRequired": false,
+      "note": "A trunk bank to bank. Deck is ground-kind Bridge drawn into the ground map; a log prop at each end sells it."
+    },
+    {
+      "id": "oldplank",
+      "name": "Oldplank Bridge",
+      "type": "plank_bridge",
+      "x": 990,
+      "y": 980,
+      "width": 24,
+      "length": 70,
+      "angle": 0,
+      "hopRequired": false,
+      "note": "Main road crossing, widest deck, impossible to fall off by accident (soft rails: clamp y inside the deck while over water)."
+    },
+    {
+      "id": "reedmere_shallows",
+      "name": "Reedmere Shallows",
+      "type": "ford",
+      "x": 1012,
+      "y": 1342,
+      "width": 115,
+      "hopRequired": false,
+      "note": "The whole marsh is a ford: no deep channel between y=1285 and y=1400."
+    }
+  ],
+  "stones": [
+    {
+      "id": "eyot_1",
+      "x": 1041,
+      "y": 1645,
+      "r": 7
+    },
+    {
+      "id": "eyot_2",
+      "x": 1068,
+      "y": 1653,
+      "r": 6
+    }
+  ],
+  "paths": [
+    {
+      "id": "glade_road",
+      "name": "Glade Road",
+      "width": 9,
+      "corridor": 24,
+      "points": [
+        [
+          520,
+          1000
+        ],
+        [
+          640,
+          990
+        ],
+        [
+          790,
+          985
+        ],
+        [
+          900,
+          975
+        ],
+        [
+          990,
+          980
+        ],
+        [
+          1090,
+          985
+        ],
+        [
+          1200,
+          960
+        ],
+        [
+          1320,
+          940
+        ],
+        [
+          1480,
+          930
+        ],
+        [
+          1620,
+          905
+        ]
+      ]
+    },
+    {
+      "id": "palewood_trail",
+      "name": "Palewood Trail",
+      "width": 7,
+      "corridor": 22,
+      "points": [
+        [
+          505,
+          985
+        ],
+        [
+          480,
+          820
+        ],
+        [
+          455,
+          700
+        ],
+        [
+          430,
+          560
+        ],
+        [
+          380,
+          450
+        ],
+        [
+          345,
+          405
+        ]
+      ]
+    },
+    {
+      "id": "ford_road",
+      "name": "Ford Road",
+      "width": 8,
+      "corridor": 24,
+      "points": [
+        [
+          430,
+          560
+        ],
+        [
+          600,
+          500
+        ],
+        [
+          760,
+          480
+        ],
+        [
+          900,
+          495
+        ],
+        [
+          1031,
+          500
+        ],
+        [
+          1150,
+          490
+        ],
+        [
+          1290,
+          440
+        ],
+        [
+          1450,
+          400
+        ],
+        [
+          1535,
+          395
+        ]
+      ]
+    },
+    {
+      "id": "otter_trail",
+      "name": "Otter Trail",
+      "width": 6,
+      "corridor": 20,
+      "points": [
+        [
+          600,
+          500
+        ],
+        [
+          640,
+          330
+        ],
+        [
+          780,
+          230
+        ],
+        [
+          930,
+          195
+        ],
+        [
+          1045,
+          190
+        ],
+        [
+          1160,
+          200
+        ],
+        [
+          1300,
+          240
+        ],
+        [
+          1450,
+          400
+        ]
+      ]
+    },
+    {
+      "id": "pine_log_path",
+      "name": "Pine Log Path",
+      "width": 6,
+      "corridor": 20,
+      "points": [
+        [
+          600,
+          880
+        ],
+        [
+          720,
+          820
+        ],
+        [
+          880,
+          765
+        ],
+        [
+          1000,
+          742
+        ],
+        [
+          1070,
+          740
+        ],
+        [
+          1150,
+          745
+        ],
+        [
+          1260,
+          790
+        ],
+        [
+          1380,
+          850
+        ],
+        [
+          1480,
+          930
+        ]
+      ]
+    },
+    {
+      "id": "ridge_path",
+      "name": "Ridge Path",
+      "width": 7,
+      "corridor": 22,
+      "points": [
+        [
+          1570,
+          420
+        ],
+        [
+          1600,
+          540
+        ],
+        [
+          1610,
+          650
+        ],
+        [
+          1600,
+          760
+        ],
+        [
+          1620,
+          905
+        ]
+      ]
+    },
+    {
+      "id": "dell_track",
+      "name": "Dell Track",
+      "width": 7,
+      "corridor": 22,
+      "points": [
+        [
+          520,
+          1000
+        ],
+        [
+          490,
+          1120
+        ],
+        [
+          470,
+          1240
+        ],
+        [
+          520,
+          1360
+        ],
+        [
+          585,
+          1465
+        ]
+      ]
+    },
+    {
+      "id": "causeway",
+      "name": "Marsh Causeway",
+      "width": 7,
+      "corridor": 22,
+      "points": [
+        [
+          620,
+          1500
+        ],
+        [
+          760,
+          1470
+        ],
+        [
+          880,
+          1420
+        ],
+        [
+          960,
+          1360
+        ],
+        [
+          1012,
+          1342
+        ],
+        [
+          1080,
+          1350
+        ],
+        [
+          1180,
+          1420
+        ],
+        [
+          1320,
+          1460
+        ],
+        [
+          1500,
+          1470
+        ],
+        [
+          1600,
+          1495
+        ]
+      ]
+    },
+    {
+      "id": "meadow_lane",
+      "name": "Meadow Lane",
+      "width": 7,
+      "corridor": 22,
+      "points": [
+        [
+          1620,
+          905
+        ],
+        [
+          1600,
+          1040
+        ],
+        [
+          1570,
+          1160
+        ],
+        [
+          1545,
+          1290
+        ],
+        [
+          1500,
+          1470
+        ]
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "hush_gap",
+      "name": "gap in the pine ring",
+      "hidden": true,
+      "to": "owlshush",
+      "width": 14,
+      "drawPath": false,
+      "points": [
+        [
+          1795,
+          548
+        ],
+        [
+          1802,
+          580
+        ],
+        [
+          1812,
+          612
+        ]
+      ],
+      "disguise": "Two pines of the ring stand 16 px further apart than the rest and a bush sits half across the opening; canopy x-ray shows the hero as he passes under.",
+      "from": "gloamhollow"
+    },
+    {
+      "id": "cove_gap",
+      "name": "gap in the bush wall",
+      "hidden": true,
+      "to": "mooncove",
+      "width": 14,
+      "drawPath": false,
+      "points": [
+        [
+          812,
+          1600
+        ],
+        [
+          850,
+          1618
+        ],
+        [
+          892,
+          1632
+        ]
+      ],
+      "disguise": "A hedge of bushes (spacing 14, no gaps) runs along the dell's south-east rim from (770,1640) to (850,1560); one bush is missing where the connector starts.",
+      "from": "capring"
+    }
+  ],
+  "shrines": [
+    {
+      "legendary": "rootbreaker",
+      "name": "Rootbreaker",
+      "kind": "weapon",
+      "x": 440,
+      "y": 965,
+      "region": "wakeglade",
+      "hidden": false,
+      "hint": "none",
+      "guarded": false,
+      "note": "80 px west of the spawn, in plain view of the first screen."
+    },
+    {
+      "legendary": "stagcrown",
+      "name": "Stagcrown",
+      "kind": "gear",
+      "x": 330,
+      "y": 380,
+      "region": "palewood",
+      "hidden": false,
+      "hint": "flower_ring",
+      "guarded": false,
+      "note": "On Crown Knoll at the end of the Palewood Trail, ringed with flowers."
+    },
+    {
+      "legendary": "harefoot",
+      "name": "Harefoot Greaves",
+      "kind": "gear",
+      "x": 1620,
+      "y": 1500,
+      "region": "larksward",
+      "hidden": false,
+      "hint": "landmark",
+      "guarded": false,
+      "note": "Under the Hare Oak, the one big tree in the meadow. Visible from a long way off."
+    },
+    {
+      "legendary": "cinderwake",
+      "name": "Cinderwake",
+      "kind": "weapon",
+      "x": 1680,
+      "y": 900,
+      "region": "elderstone",
+      "hidden": false,
+      "hint": "landmark",
+      "guarded": true,
+      "encounter": "cold_hearth",
+      "note": "Centre of the Cold Hearth stone ring. Sealed (shaft dimmed, cannot be claimed) until the guard encounter is cleared."
+    },
+    {
+      "legendary": "owlwing",
+      "name": "Owlwing Mantle",
+      "kind": "gear",
+      "x": 1850,
+      "y": 640,
+      "region": "owlshush",
+      "hidden": true,
+      "hint": "fireflies",
+      "guarded": false,
+      "hintPoints": [
+        [
+          1650,
+          555
+        ],
+        [
+          1700,
+          552
+        ],
+        [
+          1745,
+          549
+        ],
+        [
+          1790,
+          548
+        ],
+        [
+          1803,
+          582
+        ]
+      ],
+      "note": "Hidden grove behind Gloamhollow's south-east rim. A drift of fireflies leads off the Ridge Path to the gap."
+    },
+    {
+      "legendary": "moonthorn",
+      "name": "Moonthorn",
+      "kind": "weapon",
+      "x": 1122,
+      "y": 1650,
+      "region": "thorn_eyot",
+      "hidden": true,
+      "hint": "mushroom_trail+glint",
+      "guarded": false,
+      "hintPoints": [
+        [
+          655,
+          1528
+        ],
+        [
+          710,
+          1556
+        ],
+        [
+          760,
+          1580
+        ],
+        [
+          805,
+          1598
+        ]
+      ],
+      "glintVisibleFrom": [
+        [
+          1085,
+          1565
+        ]
+      ],
+      "note": "On Thorn Eyot in the Moonmere pool. Mushroom trail from the Grand Ring to the bush-wall gap, then three hops over two stones (gaps 10, 14, 26 px). Its light shaft can be seen across the water from the south end of Reedmere."
+    }
+  ],
+  "encounters": [
+    {
+      "id": "cold_hearth",
+      "shrine": "cinderwake",
+      "trigger": {
+        "x": 1680,
+        "y": 900,
+        "r": 95
+      },
+      "spawns": [
+        {
+          "type": "goblin",
+          "count": 4
+        },
+        {
+          "type": "wolf",
+          "count": 1
+        }
+      ],
+      "spawnRing": [
+        62,
+        84
+      ],
+      "once": true,
+      "onClear": "unseal shrine, banner 'THE HEARTH WAKES'",
+      "note": "Goblins stand as a visible camp before the trigger so the guard reads from a distance; the wolf arrives 2 s in."
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "wakestone",
+      "name": "The Wakestone",
+      "x": 552,
+      "y": 972,
+      "build": "1 rockB + flower bed",
+      "note": "Next to the spawn; home marker."
+    },
+    {
+      "id": "three_sisters",
+      "name": "Three Sisters",
+      "x": 462,
+      "y": 742,
+      "build": "3 birches in a tight triangle beside the trail",
+      "note": "Says 'Palewood ahead' while you are still in dark wood."
+    },
+    {
+      "id": "crown_knoll",
+      "name": "Crown Knoll",
+      "x": 330,
+      "y": 380,
+      "build": "sun pool + ring of 14 flowers at r=30",
+      "note": "Stagcrown shrine."
+    },
+    {
+      "id": "broadford_cairns",
+      "name": "Broadford Cairns",
+      "x": 1031,
+      "y": 500,
+      "build": "rock pile on each bank at (982,500) and (1080,500)",
+      "note": "Marks the ford from both sides."
+    },
+    {
+      "id": "lantern_pine",
+      "name": "The Lantern Pine",
+      "x": 1560,
+      "y": 390,
+      "build": "lone pine in a 70 px moonlit opening, fireflies in its crown",
+      "note": "Centre of Gloamhollow; all three hollow paths meet here."
+    },
+    {
+      "id": "cold_hearth_ring",
+      "name": "The Cold Hearth",
+      "x": 1680,
+      "y": 900,
+      "build": "8 rockB on a circle r=58, one missing on the west side (the entrance), flagstone floor",
+      "note": "Cinderwake shrine + guard fight."
+    },
+    {
+      "id": "hare_oak",
+      "name": "The Hare Oak",
+      "x": 1620,
+      "y": 1452,
+      "build": "single oak, nothing else within 120 px",
+      "note": "Harefoot shrine 48 px south of the trunk."
+    },
+    {
+      "id": "grand_ring",
+      "name": "The Grand Ring",
+      "x": 600,
+      "y": 1500,
+      "build": "24 mushrooms on a circle r=40, sun pool inside",
+      "note": "Centre of Capring Dell; the mushroom trail to the hidden gap starts here."
+    },
+    {
+      "id": "oldplank",
+      "name": "Oldplank Bridge",
+      "x": 990,
+      "y": 980,
+      "build": "plank deck",
+      "note": "The one landmark everyone passes."
+    },
+    {
+      "id": "heron_log",
+      "name": "Heron Log",
+      "x": 945,
+      "y": 1395,
+      "build": "log prop half in the shallows",
+      "note": "Marks the causeway's west end in the marsh."
+    }
+  ],
+  "hud": {
+    "compass": "8 px rose top-right that counter-rotates with the 45-degree camera steps; N tick in cream",
+    "regionToast": "region name on entering (existing banner font), 1.6 s",
+    "minimap": {
+      "optional": true,
+      "size": [
+        64,
+        56
+      ],
+      "scale": 32,
+      "note": "one px per 32 world px baked from region ids; river in sky; only regions visited are coloured; shrines appear once claimed or seen"
+    },
+    "shrineChevrons": "only for non-hidden shrines within 520 px; hidden shrines get a chevron once the hero has been within 110 px"
+  }
+}
