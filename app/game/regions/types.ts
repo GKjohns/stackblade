@@ -5,6 +5,7 @@ import type { Rng } from '../rng'
 
 export type PropType = 'oak' | 'birch' | 'pine' | 'bush' | 'rock' | 'rockB' | 'stone' | 'tuft' | 'flower' | 'shroom' | 'log' | 'stump' | 'fern'
   | 'plankBridge' | 'plankRail' | 'logBridge'
+  | 'reed' | 'lily' | 'hedge' | 'pillar' | 'column' | 'rubble' | 'firepit' | 'bedroll' | 'flowerW'
 
 export interface Prop {
   type: PropType
@@ -18,13 +19,14 @@ export interface Prop {
 }
 
 // collision radius + variant count per prop type (variants must match props/index.ts)
-export const PROP_INFO: Record<PropType, { r: number, variants: number, tall?: boolean }> = {
+// tall: lets actors behind it show through (x-ray). flat: a ground decal, drawn under every actor.
+export const PROP_INFO: Record<PropType, { r: number, variants: number, tall?: boolean, flat?: boolean }> = {
   oak: { r: 6, variants: 3, tall: true },
   birch: { r: 6, variants: 2, tall: true },
   pine: { r: 6, variants: 2, tall: true },
-  bush: { r: 8, variants: 3 },
+  bush: { r: 8, variants: 3, tall: true },
   rock: { r: 8, variants: 3 },
-  rockB: { r: 14, variants: 2 },
+  rockB: { r: 14, variants: 2, tall: true },
   stone: { r: 0, variants: 2 },
   tuft: { r: 0, variants: 4 },
   flower: { r: 0, variants: 2 },
@@ -34,7 +36,22 @@ export const PROP_INFO: Record<PropType, { r: number, variants: number, tall?: b
   fern: { r: 0, variants: 3 },
   plankBridge: { r: 0, variants: 1 },
   plankRail: { r: 0, variants: 1 },
-  logBridge: { r: 0, variants: 1 }
+  logBridge: { r: 0, variants: 1 },
+  reed: { r: 0, variants: 3 }, // cattails: 0 tall, 1 medium, 2 leaves only
+  lily: { r: 0, variants: 3, flat: true }, // pads for shallow water: 0 one pad, 1 two small, 2 pad with a blossom
+  hedge: { r: 8, variants: 4, tall: true }, // clipped box hedge; the variant is its run: 0 E-W, 1 NE-SW, 2 N-S, 3 NW-SE (hedgeVariant)
+  pillar: { r: 6, variants: 3, tall: true }, // 0 tall standing stone, 1 squat standing stone, 2 broken squared pillar
+  column: { r: 7, variants: 1 }, // a fallen fluted column, lying east-west
+  rubble: { r: 0, variants: 2 }, // low broken blocks; 1 has a column drum
+  firepit: { r: 0, variants: 1, flat: true }, // ash ring in a circle of stones
+  bedroll: { r: 0, variants: 1, flat: true },
+  flowerW: { r: 0, variants: 2 } // white: 0 daisy, 1 a pair of snowdrops
+}
+
+// which hedge variant runs along (dx, dy)
+export function hedgeVariant(dx: number, dy: number) {
+  const a = Math.atan2(dy, dx)
+  return ((Math.round(-a / (Math.PI / 4)) % 4) + 4) % 4
 }
 
 export type Zone = [x: number, y: number, r: number]
@@ -97,6 +114,29 @@ export interface EnemyTable {
 }
 
 // ---------------------------------------------------------------- placement context
+// A pool of light on the ground (render only): additive, quantised to three dithered steps.
+export interface LightOpts {
+  color: number // palette index
+  radius: number // world px
+  intensity?: number // 0..1 (default 0.5); 1 adds about half the colour at the centre
+  ry?: number // squash the pool north-south (default = radius)
+  pulse?: number // 0..1 slow breathing depth (halved with reduce-flashing on)
+  hz?: number // pulse rate (default 0.25, capped at 1)
+  flicker?: number // 0..1 smooth ember flicker depth (off with reduce-flashing on); never a strobe
+}
+export interface FireflyOpts {
+  colors?: number[] // one per firefly, cycled (overrides the single colour)
+  size?: 1 | 2 // 2: always shows its halo (reads from further off)
+  height?: [number, number] // px above the ground (default [10, 40]); [2, 7] hugs the ground
+  spread?: [number, number] // half-width, half-depth of the drift in px (default [22, 18])
+}
+// Drifting things in a region's air (render only, capped at 48 per kind).
+export interface AmbientSpec {
+  kind: 'petal' | 'moth' | 'pollen'
+  count: number // how many in a 260 px window round the camera
+  colors: number[]
+}
+
 export interface AddOpts { variant?: number, shade?: number, r?: number, flat?: boolean, phase?: number }
 
 // What a region's rules and decorate() hook can see and do. Everything is scoped to the region:
@@ -126,9 +166,16 @@ export interface PlaceCtx {
   place(type: PropType, x: number, y: number, sep: number, rule?: { shade?: number, keepClearOf?: Zone[], on?: GroundKind[] }, o?: AddOpts): Prop | null
   reserve(x: number, y: number, r: number, solidsOnly?: boolean): void // keep later props out
   // --- landmark helpers
-  firefly(x: number, y: number, n?: number, color?: number): void // a drift of fireflies (render only)
+  firefly(x: number, y: number, n?: number, color?: number, o?: FireflyOpts): void // a drift of fireflies (render only)
+  light(x: number, y: number, o: LightOpts): void // a soft pool of light on the ground (render only)
   // repaint walkable ground inside an ellipse; fn returns a palette index or -1 to leave the pixel
   paint(cx: number, cy: number, rx: number, ry: number, fn: (x: number, y: number, d: number, cur: number) => number): void
+  // paint with an organic rim: the ellipse is warped by world noise (`wobble`, default 0.3 of the
+  // radius) and its last `feather` (default 0.35) breaks up through grain() instead of a Bayer
+  // screen. fn gets the warped d (0 centre, 1 rim) and is only called for pixels that survive.
+  paintSoft(cx: number, cy: number, rx: number, ry: number, fn: (x: number, y: number, d: number, cur: number) => number, o?: { wobble?: number, feather?: number, seed?: number }): void
+  noise(x: number, y: number, scale?: number, seed?: number): number // smooth world noise 0..1 (scale = feature size in px, default 12)
+  grain(x: number, y: number, seed?: number): number // per-pixel dither threshold 0..1, clumpy rather than a grid
 }
 
 // ---------------------------------------------------------------- the region
@@ -141,6 +188,7 @@ export interface RegionDef {
   propShade: number // 0 lit, 1-2 darker
   props: PropRule[]
   enemies: EnemyTable
+  ambient?: AmbientSpec[] // petals, moths, pollen in the air
   // landmarks and anything the generic modes cannot say; runs before `props`
   decorate?(ctx: PlaceCtx): void
 }

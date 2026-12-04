@@ -10,16 +10,17 @@ export interface NavState {
   toast: Toast | null
   explored: Uint8Array // by region index: 1 once the hero has set foot in it
   region: number // region index he is in (0 = between regions)
+  mapOff?: boolean // minimap hidden (M toggles it)
 }
 
 export const TOAST_HOLD = 1.6
 const TOAST_IN = 0.3, TOAST_OUT = 0.5
-export const MAP_W = 64, MAP_H = 56
-const MAP_CELL = 32
+export const MAP_W = 48, MAP_H = 42
+const MAP_CELL = WORLD_W / MAP_W // 42.67 world px per map pixel (the map is the world's 8:7)
 
 const CLS_WOOD = 0, CLS_TRAIL = 1, CLS_RIVER = 2, CLS_PATH = 3
 
-// One pixel per 32 world px, classified once from the ground map.
+// One pixel per MAP_CELL world px, classified once from the ground map.
 export class MiniMap {
   cls = new Uint8Array(MAP_W * MAP_H)
   reg = new Uint8Array(MAP_W * MAP_H)
@@ -31,7 +32,7 @@ export class MiniMap {
         const count = new Map<number, number>()
         for (let sy = 0; sy < 4; sy++) {
           for (let sx = 0; sx < 4; sx++) {
-            const x = mx * MAP_CELL + 4 + sx * 8, y = my * MAP_CELL + 4 + sy * 8
+            const x = Math.floor((mx + (sx + 0.5) / 4) * MAP_CELL), y = Math.floor((my + (sy + 0.5) / 4) * MAP_CELL)
             if (x >= WORLD_W || y >= WORLD_H) continue
             const k = world.kindAt(x, y)
             if (k === Kind.Water || k === Kind.Shallow || k === Kind.Bridge) water++
@@ -82,9 +83,10 @@ export interface NavHudOpts {
 export function drawNavHud(u: Uint8Array, W: number, H: number, o: NavHudOpts) {
   const { world, map, nav } = o
   // ---------------------------------------------------------------- minimap
-  const x0 = W - 8 - MAP_W, y0 = 8
-  frame(u, W, x0, y0, MAP_W, MAP_H)
-  for (let my = 0; my < MAP_H; my++) {
+  const on = !nav.mapOff
+  const x0 = W - 8 - (on ? MAP_W : -4), y0 = 8
+  if (on) frame(u, W, x0, y0, MAP_W, MAP_H)
+  for (let my = 0; on && my < MAP_H; my++) {
     for (let mx = 0; mx < MAP_W; mx++) {
       const i = my * MAP_W + mx
       const cls = map.cls[i]!, ri = map.reg[i]!
@@ -100,6 +102,7 @@ export function drawNavHud(u: Uint8Array, W: number, H: number, o: NavHudOpts) {
     }
   }
   const pip = (wx: number, wy: number, v: number, big: boolean) => {
+    if (!on) return
     const px = x0 + Math.max(0, Math.min(MAP_W - 1, Math.floor(wx / MAP_CELL))), py = y0 + Math.max(0, Math.min(MAP_H - 1, Math.floor(wy / MAP_CELL)))
     if (big) {
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
@@ -142,8 +145,9 @@ export function drawNavHud(u: Uint8Array, W: number, H: number, o: NavHudOpts) {
 
   // ---------------------------------------------------------------- counters
   const right = `KILLS ${o.kills}`
-  drawText(u, W, H, right, W - 8 - textWidth(right), y0 + MAP_H + 6, C.cream, C.ink)
-  if (o.slow) drawText(u, W, H, 'SLOW 0.25X', W - 8 - textWidth('SLOW 0.25X'), y0 + MAP_H + 15, C.cyan, C.ink)
+  const ty0 = y0 + (on ? MAP_H : 20) + 6
+  drawText(u, W, H, right, W - 8 - textWidth(right), ty0, C.cream, C.ink)
+  if (o.slow) drawText(u, W, H, 'SLOW 0.25X', W - 8 - textWidth('SLOW 0.25X'), ty0 + 9, C.cyan, C.ink)
 
   // ---------------------------------------------------------------- region toast
   const t = nav.toast

@@ -17,6 +17,7 @@ const controls = [
   { keys: ['5', '6', '7'], label: 'Toggle gear' },
   { keys: ['G'], label: 'Grant all legendaries (demo)' },
   { keys: ['Q', 'E'], label: 'Rotate camera 45°' },
+  { keys: ['M'], label: 'Show / hide the map' },
   { keys: ['R'], label: 'Rise again' }
 ]
 </script>

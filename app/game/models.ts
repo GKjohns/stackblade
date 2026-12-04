@@ -1,21 +1,30 @@
 // Small ground props generated in code from voxel primitives. Trees, rocks and logs live in
 // props/, enemies in the *Rig.ts files.
+import { EM } from './enemyMats'
 import { MAT } from './palette'
 import { hash3 } from './rng'
 import { VoxelBuilder, type VoxelModel } from './voxel'
 
 // ---------- props ----------
 
+// A flat-topped stepping stone: dark wet flanks, a pale dry top and a pad of moss, so it stands
+// out on dark water. Footprint (6 x 5.2) is what the hop distances were tuned on.
 export function steppingStone(seed: number): VoxelModel {
   const b = new VoxelBuilder(14, 14, 4)
-  b.ellipsoid(6.5, 6.5, 0, 6, 5.2, 4.2, (x, y, z) => hash3(x >> 1, y >> 1, z, seed) < 0.08 ? 0 : MAT.stone)
-  b.speckle(MAT.stone, seed, 0.15)
-  for (let i = 0; i < 6; i++) {
-    const x = 3 + Math.floor(hash3(i, seed, 1) * 8), y = 3 + Math.floor(hash3(i, seed, 2) * 8)
-    for (let z = 3; z >= 0; z--) {
-      if (b.get(x, y, z)) {
-        b.set(x, y, z, MAT.moss)
-        break
+  b.ellipsoid(6.5, 6.5, 0, 6, 5.2, 6.4, (_x, _y, z) => z >= 2 ? EM.slab : EM.rockD)
+  b.speckle(EM.slab, seed, 0.1)
+  // one pad of moss on the top, off to a side
+  const a = hash3(seed, 1, 1) * Math.PI * 2
+  const mx = 6.5 + Math.cos(a) * 2.6, my = 6.5 + Math.sin(a) * 2.2
+  for (let y = 0; y < 14; y++) {
+    for (let x = 0; x < 14; x++) {
+      const d = Math.hypot(x - mx, y - my)
+      if (d > 2.3 || (d > 1.5 && hash3(x, y, 2, seed) < 0.5)) continue
+      for (let z = 3; z >= 2; z--) {
+        if (b.get(x, y, z)) {
+          b.set(x, y, z, EM.moss, d < 1 ? 1 : 0)
+          break
+        }
       }
     }
   }

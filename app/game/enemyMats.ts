@@ -15,7 +15,10 @@ export const EM = {
   // forest props
   leaf: 190, leafD: 191, leafY: 192, pine: 193, pineD: 194, bark: 195, barkD: 196, birch: 197, birchD: 198,
   bush: 199, berry: 200, bloom: 201, rock: 202, rockD: 203, moss: 204, lichen: 205, wood: 206, woodD: 207,
-  cap: 208, capP: 209, stem: 210, spot: 211, fern: 212, fernL: 213
+  cap: 208, capP: 209, stem: 210, spot: 211, fern: 212, fernL: 213,
+  // dressing props (props/dressing.ts) and the stepping-stone top
+  reed: 214, reedL: 215, cattail: 216, lily: 217, hedge: 218, hedgeTop: 219, menhir: 220, menhirD: 221, ash: 222, char: 223,
+  ember: 224, canvas: 225, petalW: 226, petalC: 227, slab: 228, blanket: 229
 } as const
 
 const M = MATERIALS
@@ -77,3 +80,22 @@ M[EM.stem] = { ramp: [C.tan, C.skinL, C.cream, C.white], bias: 0.1 }
 M[EM.spot] = { ramp: [C.cream], emissive: true }
 M[EM.fern] = { ramp: [C.teal, C.greenD, C.green, C.greenL], bias: 0.12 }
 M[EM.fernL] = { ramp: [C.greenD, C.green, C.greenL, C.yellow], bias: 0.1 }
+
+M[EM.reed] = { ramp: [C.greenD, C.green, C.green, C.greenL], bias: 0.1 }
+M[EM.reedL] = { ramp: [C.green, C.green, C.greenL, C.greenL], bias: 0.08 }
+M[EM.cattail] = { ramp: [C.brownD, C.brownD, C.brown, C.brown], bias: 0.1 }
+M[EM.lily] = { ramp: [C.greenD, C.green, C.greenL, C.greenL], bias: 0.16 }
+// clipped hedge: flatter and a step bluer than the bush, so a hedge never reads as wild growth
+M[EM.hedge] = { ramp: [C.teal, C.greenD, C.greenD, C.green], bias: 0.1 }
+M[EM.hedgeTop] = { ramp: [C.green, C.green, C.greenL, C.greenL], bias: 0.1 }
+// worked stone: paler and warmer than the boulders
+M[EM.menhir] = { ramp: [C.grey3, C.grey2, C.grey1, C.cream], bias: 0.08 }
+M[EM.menhirD] = { ramp: [C.grey4, C.grey3, C.grey3, C.grey2], bias: 0.04 }
+M[EM.ash] = { ramp: [C.grey4, C.grey3, C.grey3, C.grey2], bias: 0.02 }
+M[EM.char] = { ramp: [C.ink, C.ink, C.brownD, C.grey4], bias: 0.02 }
+M[EM.ember] = { ramp: [C.rust], emissive: true }
+M[EM.canvas] = { ramp: [C.skin, C.tan, C.skinL, C.cream], bias: 0.1 }
+M[EM.blanket] = { ramp: [C.navy, C.blue, C.blue, C.sky], bias: 0.1 }
+M[EM.petalW] = { ramp: [C.grey1, C.white, C.white, C.white], bias: 0.2 }
+M[EM.petalC] = { ramp: [C.gold], emissive: true }
+M[EM.slab] = { ramp: [C.grey2, C.grey1, C.grey1, C.cream], bias: 0.08 }

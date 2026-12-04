@@ -26,7 +26,15 @@ const GROUND_OF: (GroundKind | 'water' | 'bank' | 'bridge')[] = ['grass', 'dirt'
 export interface Stone { x: number, y: number, r: number }
 export interface Solid { x: number, y: number, r: number }
 export interface Bridge { id: string, x: number, y: number, len: number, width: number, lift: number, railed: boolean }
-export interface Fireflies { x: number, y: number, n: number, color: number }
+export interface Fireflies { x: number, y: number, n: number, color: number, colors?: number[], size: number, h0: number, h1: number, sx: number, sy: number }
+export interface Light { x: number, y: number, r: number, ry: number, color: number, k: number, pulse: number, hz: number, flicker: number, phase: number }
+
+// Water depth codes the renderer reads besides the plain 2..255 ramp (see groundPass):
+export const DEPTH_WET = 1 // a wadeable pixel that still shows its ground (ragged puddle rims)
+export const DEPTH_LIP = 47 // the shallow side of the drop-off: a foam line
+export const DEPTH_SHELF = 69 // the deep side of the drop-off: a dark line
+// clumpy per-pixel threshold: a dither that breaks up like litter instead of a Bayer grid
+export const grain = (x: number, y: number, seed = 0) => hash2(x, y, seed + 71) * 0.55 + vnoise(x / 2.3, y / 2.3, seed + 72) * 0.45
 
 // A region at runtime: its file (look) joined to its shape (layout JSON).
 export interface Region extends Ellipse {
@@ -55,6 +63,7 @@ export class World {
   stones: Stone[] = []
   bridges: Bridge[] = []
   fireflies: Fireflies[] = []
+  lights: Light[] = []
   regions: Region[] = []
   regionGrid = new Uint8Array(CW * CH) // region index per 8 px cell
   stats = { groundMs: 0, propsMs: 0, totalMs: 0, props: 0, solids: 0 }
@@ -250,10 +259,10 @@ export class World {
               // ---- the river: deep channel in the middle, wadeable margins
               if (ds < dp) {
                 kind[i] = Kind.Water
-                depth[i] = Math.min(255, Math.floor(70 + (dp - ds) / dp * 185))
+                depth[i] = dp - ds < 1.7 && sh - dp > 5 && dp > 4 ? DEPTH_SHELF : Math.min(255, Math.floor(70 + (dp - ds) / dp * 185))
               } else {
                 kind[i] = Kind.Shallow
-                depth[i] = Math.floor(3 + Math.min(1, (sh - ds) / Math.max(10, Math.min(sh - dp, 26))) * 41)
+                depth[i] = ds - dp < 1.2 && sh - dp > 5 && dp > 4 ? DEPTH_LIP : Math.floor(3 + Math.min(1, (sh - ds) / Math.max(10, Math.min(sh - dp, 26))) * 41)
               }
               const fromW = x - (sx - sh)
               const lip = 3 + vnoise(x / 5, y / 7, seed + 14) * 3
@@ -328,6 +337,18 @@ export class World {
         }
       }
     }
+    // ---- a ring of broken water round every stepping stone (looks only: the kind is untouched)
+    for (const st of this.stones) {
+      const R = st.r + 2.6
+      for (let y = Math.floor(st.y - R); y <= Math.ceil(st.y + R); y++) {
+        for (let x = Math.floor(st.x - R); x <= Math.ceil(st.x + R); x++) {
+          const i = y * W + x, d = Math.hypot(x + 0.5 - st.x, (y + 0.5 - st.y) * 1.12)
+          if (d > R || (kind[i] !== Kind.Water && kind[i] !== Kind.Shallow)) continue
+          if (d > st.r + 1.2 && hash2(x, y, seed + 21) < 0.45) continue // ragged outer edge
+          depth[i] = 3
+        }
+      }
+    }
     // ---- walkability on the cell grid + distance to / from the Deepwood
     const INF = 1e6
     const tw = this.toWalk, tf = this.toFloor
@@ -377,9 +398,20 @@ export class World {
     if (S.puddles && pdv > 5) {
       const s = S.puddles.scale
       const n = vnoise(x / s, y / s, pseed + 1) * 0.65 + vnoise(x / s * 2.3, y / s * 2.3, pseed + 2) * 0.35
-      if (n > 0.5 + (0.5 - S.puddles.coverage) * 0.5) {
+      const T = 0.5 + (0.5 - S.puddles.coverage) * 0.5
+      const wet = S.patches?.kind === 'mud' ? S.patches.colors[0]! : C.greenD
+      if (n > T) {
         kind[i] = Kind.Shallow
-        depth[i] = n > 0.56 + (0.5 - S.puddles.coverage) * 0.5 ? 26 : 5
+        // the rim breaks up: some wadeable pixels still show wet ground, fewer further in
+        if (n < T + 0.03 && grain(x, y, pseed) > (n - T) / 0.03 * 0.75 + 0.2) {
+          depth[i] = DEPTH_WET
+          ground[i] = wet
+        } else depth[i] = n > T + 0.06 ? 26 : 5
+        return
+      }
+      // and the ground beside it is dark and damp for a pixel or three
+      if (n > T - 0.035 && grain(x, y, pseed + 5) < (n - T + 0.035) / 0.035 * 0.8) {
+        ground[i] = wet
         return
       }
     }
@@ -462,7 +494,7 @@ export class World {
         const info = PROP_INFO[type]
         const p: Prop = {
           type, x, y, variant: o.variant ?? Math.floor(rng() * info.variants), r: o.r ?? info.r, phase: o.phase ?? rng() * 6.28,
-          shade: o.shade ?? ctx.shade, flat: o.flat
+          shade: o.shade ?? ctx.shade, flat: o.flat ?? info.flat
         }
         self.props.push(p)
         self.propGrid.add(p)
@@ -481,7 +513,27 @@ export class World {
         return ctx.add(type, x, y, { shade: rule?.shade, ...o })
       },
       reserve: (x, y, r, solidsOnly = false) => { self.zones.push({ x, y, r, solidsOnly }) },
-      firefly: (x, y, n = 4, color = C.yellow) => { self.fireflies.push({ x, y, n, color }) },
+      firefly: (x, y, n = 4, color = C.yellow, o = {}) => {
+        self.fireflies.push({ x, y, n, color, colors: o.colors, size: o.size ?? 1, h0: o.height?.[0] ?? 10, h1: o.height?.[1] ?? 40, sx: o.spread?.[0] ?? 22, sy: o.spread?.[1] ?? 18 })
+      },
+      light: (x, y, o) => {
+        self.lights.push({
+          x, y, r: o.radius, ry: o.ry ?? o.radius, color: o.color, k: o.intensity ?? 0.5, pulse: o.pulse ?? 0, hz: Math.min(1, o.hz ?? 0.25), flicker: o.flicker ?? 0,
+          phase: hash2(Math.round(x), Math.round(y), 97) * 6.28
+        })
+      },
+      noise: (x, y, scale = 12, seed = 0) => vnoise(x / scale, y / scale, seed + 300),
+      grain,
+      paintSoft: (cx, cy, rx, ry, fn, o = {}) => {
+        const wob = o.wobble ?? 0.3, fe = o.feather ?? 0.35, sd = (o.seed ?? 0) + Math.round(cx) * 3 + Math.round(cy) * 7
+        const sc = Math.max(7, Math.min(rx, ry) * 0.55), m = 1 + wob
+        ctx.paint(cx, cy, rx * m, ry * m, (x, y, d0, cur) => {
+          const d = d0 * m + (vnoise(x / sc, y / sc, sd) - 0.5) * 2 * wob + (vnoise(x / 4, y / 4, sd + 1) - 0.5) * wob * 0.4
+          if (d >= 1) return -1
+          if (d > 1 - fe && grain(x, y, sd) < (d - (1 - fe)) / fe) return -1
+          return fn(x, y, Math.max(0, d), cur)
+        })
+      },
       paint: (cx, cy, rx, ry, fn) => {
         for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(WORLD_H - 1, Math.ceil(cy + ry)); y++) {
           for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(WORLD_W - 1, Math.ceil(cx + rx)); x++) {

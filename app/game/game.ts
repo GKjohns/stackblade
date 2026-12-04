@@ -148,6 +148,7 @@ export class Game implements Ctx {
     for (let i = 0; i < 4; i++) if (this.input.takePending(`w${i + 1}` as 'w1')) this.legend.equipWeapon(i)
     for (let i = 0; i < 3; i++) if (this.input.takePending(`g${i + 1}` as 'g1')) this.legend.toggleGear(i)
     if (this.input.takePending('grant')) this.legend.grantAll()
+    if (this.input.takePending('map')) this.nav.mapOff = !this.nav.mapOff
     this.legend.update(this, realDt, this.input.pending.includes('attack') || this.input.pending.includes('dodge'))
     this.input.clearPending()
     if (this.camT < 1) {

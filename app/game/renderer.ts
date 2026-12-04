@@ -7,12 +7,13 @@ import { drawText, textWidth } from './font'
 import type { HeroCtl } from './hero'
 import { heroAnim, heroBank } from './heroAnim'
 import { bucketOf, cam8Of } from './rig'
-import { C, DARKER, gradedPalette, LIGHTER, OUTLINE, SHADE, TRANSPARENT } from './palette'
+import { C, DARKER, gradedPalette, LIGHTER, OUTLINE, PAL_RGB, SHADE, TRANSPARENT } from './palette'
 import { PK, type Particle } from './particles'
 import { BAYER4, hash2, vnoise } from './rng'
 import { registerProps } from './props'
 import { SQUASH, type Sprite } from './stack'
-import { Kind, WORLD_H, WORLD_W, type Prop, type World } from './world'
+import { PROP_INFO } from './regions/types'
+import { DEPTH_LIP, DEPTH_SHELF, DEPTH_WET, Kind, WORLD_H, WORLD_W, type Prop, type World } from './world'
 import { DUNK_FADE } from './hero'
 import { drawNavHud, MiniMap, type NavState } from './hud'
 import type { Feel, FeelSettings } from './feel'
@@ -58,6 +59,9 @@ const DRAW_PROP = 0, DRAW_ACTOR = 1, DRAW_EXTRA = 2
 // Retired: props and enemies are authored at native scale now (props/*.ts, the enemy rigs).
 // Kept at 1 so anything still multiplying by it is a no-op.
 export const WORLD_SCALE = 1
+
+// firefly halo per body colour (default gold)
+const HALO: Record<number, number> = { [C.cyan]: C.sky, [C.white]: C.grey1, [C.orange]: C.rust, [C.amber]: C.rust, [C.sky]: C.blue, [C.pink]: C.plum }
 
 export class Renderer {
   idx = new Uint8Array(0)
@@ -106,6 +110,7 @@ export class Renderer {
     this.shadow = new Uint8Array(W * H)
     this.ui = new Uint8Array(W * H)
     this.rgba = new Uint8ClampedArray(W * H * 4)
+    this.glow = new Float32Array(W * H * 3)
     this.vig = new Float32Array(W * H)
     this.low.width = W
     this.low.height = H
@@ -233,7 +238,7 @@ export class Renderer {
         const p = d.prop!
         const key = `${p.type}${p.variant}`
         const e = this.baker.get(key, bucket, swayPh(p))
-        const tall = p.type === 'oak' || p.type === 'birch' || p.type === 'pine' || p.type === 'bush' || p.type === 'rockB'
+        const tall = !!PROP_INFO[p.type].tall
         // tall props go see-through exactly where they cover an actor (any actor, not only the
         // hero); one that stands over the hero also thins out in a window around him
         const win = tall && d.ry > hq.ry && this.overlapsHero(e.sprite, d.sx, d.sy)
@@ -245,6 +250,7 @@ export class Renderer {
 
     // ---- ambient motes, particles + numbers
     this.drawMotes(view, toScreen)
+    this.drawAmbient(sc.world, view, toScreen, sc.s.reduceFlashing)
     this.drawFireflies(sc.world, view, toScreen)
     this.drawParticles(sc.particles, toScreen)
     if (sc.s.damageNumbers) {
@@ -279,6 +285,8 @@ export class Renderer {
     this.drawHud(sc, view)
     GFX.hud(sc, api)
     const cine = GFX.cineFocus(sc, api)
+    // light pools sit out the two-tone impact frame
+    this.drawLights(sc.world, view, ox, oy, c, s, sc.s.reduceFlashing, feel.impactLeft > 0 && !feel.impactTint)
     this.post(view, ang, cine.k > 0)
     if (display) this.present(display, feel.zoom, cine)
   }
@@ -332,32 +340,50 @@ export class Renderer {
         } else {
           const gi = yi * WORLD_W + xi
           const kd = K[gi]!
-          if (kd === Kind.Water || kd >= Kind.Shallow) {
+          const water = kd === Kind.Water || kd >= Kind.Shallow
+          const raw = water ? DEP[gi]! : 0
+          if (water && raw !== DEPTH_WET) {
             // depth bands with a narrow (~1px) world-anchored dither seam: no wide stripes to shimmer
             const b = BAYER4[(xi & 3) + (yi & 3) * 4]!
-            const d = DEP[gi]! + (b - 7.5) * 2.2
+            const d = raw + (b - 7.5) * 2.2
             const wob = Math.floor(Math.sin(yi * 0.21 + t * 2.2) * 1.5)
             const r = wt[((xi + wob) & 127) + (((yi - flow) & 127) << 7)]!
-            // deep water: moving dark troughs that widen toward the channel centre (no static band)
-            const r2 = wt[(((xi >> 1) + 37) & 127) + (((((yi - flow) >> 2) + 53) & 127) << 7)]!
-            v = d < 10 ? C.cyan : d < 50 ? C.sky : C.blue
-            if (d > 120 && r2 < (d - 120) * 1.5 + (b - 7.5) * 3) v = C.navy
-            // the sun-side (west) bank shades the water under it
             const shade = WSHADE[gi]!
-            if (shade && (shade > 1 || b < 8)) v = v === C.cyan ? C.sky : v === C.sky ? C.blue : C.navy
-            // flow glints: short streaks along the current; foam flickers on the rim
-            if (r > 244 && d >= 10) v = v === C.navy ? C.blue : d > 50 ? C.sky : C.cyan
-            if (r > 253 && d < 120 && !shade) v = C.white
-            if (d < 6 && r > 200 && !shade) v = C.white
             if (kd === Kind.Shallow) {
-              // the shallows read as wadeable: paler, the bed showing through, a pebble here and there
-              if (v === C.sky && d < 18 && b < 6) v = C.cyan
-              const hp = hash2(xi, yi, 91)
-              if (hp < 0.014) v = hp < 0.006 ? C.grey1 : C.tan
-            } else if (kd >= Kind.Bridge) v = v === C.cyan || v === C.white ? C.blue : v === C.sky ? C.blue : C.navy // under a deck
-          } else {
-            v = G[gi]!
+              // the shallows read as wadeable: pale, paler toward the bank, the bed showing through
+              if (raw === DEPTH_LIP) v = r > 196 ? C.white : r > 70 ? C.cyan : C.sky // foam breaking on the drop-off
+              else {
+                // pale streaks ride the ripples, thick at the bank and thinning toward the drop-off
+                v = d < 10 || r > 150 + d * 2.4 ? C.cyan : C.sky
+                if (d < 6 && r > 190) v = C.white
+                else if (r > 252) v = C.white
+                const hp = hash2(xi, yi, 91)
+                if (hp < 0.014) v = hp < 0.006 ? C.grey1 : C.tan
+              }
+              // the sun-side (west) bank shades the water under it, but never as dark as the channel
+              if (shade && (shade > 1 || b < 8)) v = v === C.white ? C.cyan : C.sky
+            } else {
+              // deep water: a dark shelf line at the drop-off, then moving troughs that take over
+              // toward the channel centre (no static band)
+              const r2 = wt[(((xi >> 1) + 37) & 127) + (((((yi - flow) >> 2) + 53) & 127) << 7)]!
+              if (kd !== Kind.Water) v = raw < 50 ? C.blue : C.navy // under a deck or beside a rail
+              else if (raw === DEPTH_SHELF) v = b < 13 ? C.navy : C.blue
+              else {
+                v = d < 10 ? C.cyan : d < 50 ? C.sky : C.blue
+                if (d > 96 && r2 < (d - 96) * 1.7 + (b - 7.5) * 3) v = C.navy
+                if (d < 6 && r > 200) v = C.white // broken water round a stone
+                else if (r > 244 && d >= 10) v = v === C.navy ? C.blue : C.sky // flow glints along the current
+                if (shade && (shade > 1 || b < 8)) v = v === C.cyan ? C.sky : v === C.sky ? C.blue : C.navy
+              }
+            }
+            // canopy shadow lies lightly on water: a half-tone step, so shaded shallows still read
+            // as shallows (and none at all where the bank already shades it)
+            const sv = S[i]!
+            if (sv && !shade && (sv === 2 ? b < 8 : b < 3)) v = v === C.white ? C.cyan : v === C.cyan ? C.sky : v === C.sky ? C.blue : v
+            id[i] = v
+            continue
           }
+          v = G[gi]!
         }
         const sv = S[i]!
         if (sv) {
@@ -623,19 +649,124 @@ export class Renderer {
     for (let f = 0; f < world.fireflies.length; f++) {
       const ff = world.fireflies[f]!
       if (Math.abs(ff.x - view.cx) > 300 || Math.abs(ff.y - view.cy) > 300) continue
+      const hr = ff.h1 - ff.h0, bob = Math.min(4, hr / 6)
       for (let k = 0; k < ff.n; k++) {
         const s = f * 13 + k
         const tw = Math.sin(t * (1.1 + hash2(s, 1, 55) * 1.2) + s * 2.1)
         if (tw < -0.25) continue
-        const wx = ff.x + Math.sin(t * 0.5 + s * 1.7) * 13 + (hash2(s, 2, 55) - 0.5) * 22
-        const wy = ff.y + Math.cos(t * 0.37 + s * 2.3) * 10 + (hash2(s, 3, 55) - 0.5) * 18
+        const wx = ff.x + (Math.sin(t * 0.5 + s * 1.7) * 0.6 + hash2(s, 2, 55) - 0.5) * ff.sx
+        const wy = ff.y + (Math.cos(t * 0.37 + s * 2.3) * 0.55 + hash2(s, 3, 55) - 0.5) * ff.sy
         const q = toScreen(wx, wy)
-        const X = Math.round(q.x), Y = Math.round(q.y - 10 - hash2(s, 4, 55) * 30 - Math.sin(t * 0.9 + s) * 4)
+        const X = Math.round(q.x), Y = Math.round(q.y - ff.h0 - hash2(s, 4, 55) * hr - Math.sin(t * 0.9 + s) * bob)
         if (X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1) continue
         const i = Y * W + X
-        id[i] = tw > 0.5 ? C.white : ff.color
+        const col = ff.colors ? ff.colors[k % ff.colors.length]! : ff.color
+        id[i] = tw > 0.5 ? C.white : col
         ly[i] = 1
-        if (tw > 0.75) id[i - 1] = id[i + 1] = id[i - W] = id[i + W] = ff.color === C.cyan ? C.sky : C.gold
+        if (tw > 0.75 || ff.size > 1) id[i - 1] = id[i + 1] = id[i - W] = id[i + W] = HALO[col] ?? C.gold
+      }
+    }
+  }
+
+  // A region's own air: petals falling down-wind, moths, pollen. Stateless like the motes (a
+  // wrapping world-space window round the camera), drawn only over the region that asked.
+  private drawAmbient(world: World, view: View, toScreen: (x: number, y: number) => { x: number, y: number }, calm: boolean) {
+    const id = this.idx, ly = this.layer
+    const T = 260, t = view.time
+    const put = (X: number, Y: number, v: number) => {
+      if (X < 0 || Y < 0 || X >= W || Y >= H) return
+      id[Y * W + X] = v
+      ly[Y * W + X] = 1
+    }
+    const wrap = (b: number, c: number) => c - T / 2 + ((((b - c) % T) + T) % T)
+    for (const r of world.regions) {
+      const A = r.def.ambient
+      if (!A || Math.abs(r.cx - view.cx) > r.rx + 230 || Math.abs(r.cy - view.cy) > r.ry + 230) continue
+      for (let a = 0; a < A.length; a++) {
+        const spec = A[a]!, n = Math.min(48, spec.count), sd = 200 + r.index * 7 + a
+        for (let k = 0; k < n; k++) {
+          const h1 = hash2(k, 1, sd), h2 = hash2(k, 2, sd), col = spec.colors[k % spec.colors.length]!
+          let wx: number, wy: number, z: number
+          if (spec.kind === 'petal') {
+            // a fall: down from head height and off down-wind, a new place each time round
+            const P = 5 + h1 * 5, u = t / P + h2, cyc = Math.floor(u), f = u - cyc
+            wx = wrap(hash2(k, cyc, sd + 1) * T + f * 46 + Math.sin(t * 1.6 + k) * 5, view.cx)
+            wy = wrap(hash2(k, cyc, sd + 2) * T + f * 20, view.cy)
+            z = Math.max(0, 1 - f * 1.12) * (30 + h1 * 22)
+            if (world.regionAt(wx, wy) !== r.index) continue
+            const q = toScreen(wx, wy)
+            const X = Math.round(q.x), Y = Math.round(q.y - z)
+            if (f > 0.93 && ((X + Y) & 1)) continue // settles, then thins out
+            put(X, Y, col)
+            if (z > 0 && Math.sin(t * 5 + k * 1.9) > 0) put(X + 1, Y, DARKER[col]!)
+          } else if (spec.kind === 'moth') {
+            wx = wrap(h1 * T + Math.sin(t * 0.6 + k * 1.3) * 20 + Math.sin(t * 2.3 + k * 3.1) * 5, view.cx)
+            wy = wrap(h2 * T + Math.cos(t * 0.5 + k * 2.1) * 14 + Math.cos(t * 2.9 + k) * 4, view.cy)
+            if (world.regionAt(wx, wy) !== r.index) continue
+            const q = toScreen(wx, wy)
+            const X = Math.round(q.x), Y = Math.round(q.y - 12 - h1 * 16 - Math.sin(t * 1.9 + k * 2.7) * 4)
+            put(X, Y, col)
+            // wings: out, then up (held out with reduce-flashing on)
+            if (calm || Math.floor(t * 6 + k * 0.37) % 2) {
+              put(X - 1, Y, DARKER[col]!)
+              put(X + 1, Y, DARKER[col]!)
+            } else put(X, Y - 1, DARKER[col]!)
+          } else {
+            // pollen: single grains rising slowly, winking out now and then
+            if (Math.sin(t * (0.7 + h1) + k * 1.7) < -0.2) continue
+            const f = (t * (0.05 + h2 * 0.05) + h1) % 1
+            wx = wrap(h1 * T + Math.sin(t * 0.4 + k) * 9 + t * 2.5, view.cx)
+            wy = wrap(h2 * T + Math.cos(t * 0.3 + k * 2) * 6, view.cy)
+            if (world.regionAt(wx, wy) !== r.index) continue
+            const q = toScreen(wx, wy)
+            put(Math.round(q.x), Math.round(q.y - 3 - f * 26), col)
+          }
+        }
+      }
+    }
+  }
+
+  // Light pools (regions' decorate hooks): additive colour on the ground plane, quantised to
+  // three world-anchored dither steps so it stays pixel-crisp. Pulse and flicker are slow and
+  // shallow by construction (never a strobe); reduce-flashing holds them steady.
+  private glow = new Float32Array(0)
+  private glowOn = false
+  private drawLights(world: World, view: View, ox: number, oy: number, c: number, s: number, calm: boolean, skip: boolean) {
+    const gl = this.glow
+    if (this.glowOn) gl.fill(0)
+    this.glowOn = false
+    if (skip) return
+    const t = view.time
+    for (const L of world.lights) {
+      const dx0 = L.x - view.cx, dy0 = L.y - view.cy
+      const R = Math.max(L.r, L.ry)
+      if (Math.abs(dx0) > 250 + R || Math.abs(dy0) > 250 + R) continue
+      const scx = ox + dx0 * c + dy0 * s, scy = oy + (-dx0 * s + dy0 * c) * SQUASH
+      const X0 = Math.max(0, Math.floor(scx - R - 1)), X1 = Math.min(W - 1, Math.ceil(scx + R + 1))
+      const Y0 = Math.max(0, Math.floor(scy - R * SQUASH - 1)), Y1 = Math.min(H - 1, Math.ceil(scy + R * SQUASH + 1))
+      if (X0 > X1 || Y0 > Y1) continue
+      let amp = L.k
+      if (L.pulse) amp *= 1 - L.pulse * (calm ? 0.25 : 0.5) * (1 + Math.sin(t * L.hz * 6.283 + L.phase))
+      if (L.flicker && !calm) amp *= 1 - L.flicker * vnoise(t * 2.6, L.phase * 9, 31)
+      const rgb = PAL_RGB[L.color]!
+      const ar = rgb[0] * amp * 0.5 / 3, ag = rgb[1] * amp * 0.5 / 3, ab = rgb[2] * amp * 0.5 / 3
+      const irx = 1 / L.r, iry = 1 / L.ry
+      for (let Y = Y0; Y <= Y1; Y++) {
+        const ry = (Y + 0.5 - oy) / SQUASH
+        for (let X = X0; X <= X1; X++) {
+          const rx = X + 0.5 - ox
+          const wx = view.cx + rx * c - ry * s, wy = view.cy + rx * s + ry * c
+          const ex = (wx - L.x) * irx, ey = (wy - L.y) * iry
+          const q = ex * ex + ey * ey
+          if (q >= 1) continue
+          const lv = Math.floor((1 - q) * (1 - q) * 3 + BAYER4[(Math.floor(wx) & 3) + (Math.floor(wy) & 3) * 4]! / 16)
+          if (!lv) continue
+          const o = (Y * W + X) * 3
+          gl[o] = gl[o]! + ar * lv
+          gl[o + 1] = gl[o + 1]! + ag * lv
+          gl[o + 2] = gl[o + 2]! + ab * lv
+          this.glowOn = true
+        }
       }
     }
   }
@@ -760,6 +891,7 @@ export class Renderer {
   private uiImg: ImageData | null = null
   private post(view: View, cam: number, split = false) {
     const id = this.idx, u = this.ui, out = this.rgba, g = this.graded, vg = this.vig
+    const gl = this.glowOn ? this.glow : null, ly = this.layer
     let uo: Uint8ClampedArray | null = null
     if (split) {
       if (!this.uiLow) this.uiLow = document.createElement('canvas')
@@ -805,6 +937,15 @@ export class Renderer {
         out[o] = g[v]! * k * m + lvl * 4
         out[o + 1] = g[v + 1]! * k * (1 + lvl * 0.075) + lvl * 3
         out[o + 2] = g[v + 2]! * (k * 0.9 + 0.1) * (1 + lvl * 0.01)
+        // light pools: the ground and the props glow, actors and effects keep their own colours
+        if (gl && ly[i] !== 2) {
+          const q = i * 3
+          if (gl[q]! + gl[q + 1]! + gl[q + 2]! > 0) {
+            out[o] = out[o]! + gl[q]! * k
+            out[o + 1] = out[o + 1]! + gl[q + 1]! * k
+            out[o + 2] = out[o + 2]! + gl[q + 2]! * k
+          }
+        }
       }
       out[o + 3] = 255
     }
