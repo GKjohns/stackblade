@@ -3,6 +3,8 @@
 // reads as a bright gap in the forest.
 import { landmark } from '../layout'
 import { C } from '../palette'
+import { softenMud } from './reedmere/mud'
+import { reedBeds } from './reedmere/reeds'
 import type { RegionDef } from './types'
 
 export const reedmere: RegionDef = {
@@ -15,12 +17,14 @@ export const reedmere: RegionDef = {
     sunPools: 0,
     glyphDensity: 0.5,
     flecks: [[C.brownL, 0.004]],
-    patches: { kind: 'mud', colors: [C.brownD, C.brown, C.brownL], coverage: 0.3, scale: 40 },
-    puddles: { coverage: 0.12, scale: 36 }
+    patches: { kind: 'mud', colors: [C.brownD, C.brown, C.brownL], coverage: 0.3, scale: 30 },
+    puddles: { coverage: 0.14, scale: 24 }
   },
   propShade: 0,
   props: [
-    { mode: 'clump', clumpsPer100k: 40, perClump: [4, 8], radius: 10, mix: { tuft: 1 }, minSep: 0, on: ['grass', 'shallow'] },
+    // dry-ground tussocks (the reed beds themselves are laid out in decorate)
+    { mode: 'clump', clumpsPer100k: 14, perClump: [2, 4], radius: 9, mix: { tuft: 1 }, minSep: 0, on: ['grass'], understory: { fern: 1 } },
+    { mode: 'scatter', prop: 'flower', per10k: 0.9, minSep: 10 },
     { mode: 'scatter', prop: 'log', per10k: 0.4, minSep: 30, on: ['grass', 'shallow'] },
     { mode: 'scatter', prop: 'rock', per10k: 0.3, minSep: 24, on: ['grass', 'shallow'] },
     { mode: 'scatter', prop: 'bush', per10k: 0.2, minSep: 30 },
@@ -32,5 +36,8 @@ export const reedmere: RegionDef = {
     const h = landmark('heron_log')
     c.add('log', h.x, h.y)
     for (let k = 0; k < 5; k++) c.add('tuft', h.x - 20 + c.rng() * 40, h.y + 6 + c.rng() * 8)
+    c.reserve(h.x, h.y, 26, true)
+    softenMud(c)
+    reedBeds(c)
   }
 }
