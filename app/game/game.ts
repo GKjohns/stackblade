@@ -6,6 +6,7 @@ import { ENEMY_STATS, separate, spawnEnemy, updateEnemy } from './enemies'
 import { Feel, type FeelSettings, type Tier, type Vec3, type FeedbackOpts } from './feel'
 import { HURT_IFRAMES, makeHeroCtl, updateHero, type HeroCtl, type Swing } from './hero'
 import { Input } from './input'
+import { Legend } from './legend'
 import { C } from './palette'
 import { Particles } from './particles'
 import { Renderer } from './renderer'
@@ -30,6 +31,7 @@ export class Game implements Ctx {
   rng: Rng
   s: FeelSettings
   renderer: Renderer
+  legend: Legend
   canvas: HTMLCanvasElement | null
   time = 0
   realTime = 0
@@ -63,6 +65,7 @@ export class Game implements Ctx {
     this.rng = mulberry32(seed)
     this.fx = new Particles(mulberry32(seed + 1))
     this.world = new World(7)
+    this.legend = new Legend(this.world) // shrines + legendary loadout (adds the pedestals to world.solids)
     this.feel = new Feel(settings, { particles: (t, p, o, n) => this.juiceParticles(t, p, o, n) })
     this.renderer = new Renderer()
     this.reset()
@@ -86,6 +89,8 @@ export class Game implements Ctx {
     this.camX = this.hero.x
     this.camY = this.hero.y
   }
+
+  get heroCtl() { return this.hc }
 
   // ------------------------------------------------------------ loop
   start() {
@@ -122,6 +127,11 @@ export class Game implements Ctx {
     if (this.input.takePending('rotL')) this.rotate(-1)
     if (this.input.takePending('rotR')) this.rotate(1)
     if (this.input.takePending('restart') && this.over) this.reset()
+    // legendary loadout keys + the claim sequence (real time: it slows game time itself)
+    for (let i = 0; i < 4; i++) if (this.input.takePending(`w${i + 1}` as 'w1')) this.legend.equipWeapon(i)
+    for (let i = 0; i < 3; i++) if (this.input.takePending(`g${i + 1}` as 'g1')) this.legend.toggleGear(i)
+    if (this.input.takePending('grant')) this.legend.grantAll()
+    this.legend.update(this, realDt, this.input.pending.includes('attack') || this.input.pending.includes('dodge'))
     this.input.clearPending()
     if (this.camT < 1) {
       this.camT = Math.min(1, this.camT + realDt / ROT_TIME)
@@ -157,6 +167,7 @@ export class Game implements Ctx {
     this.input.gameTime = this.time
     const h = this.hero
     updateHero(this, h, this.hc, dt, (e, sw) => this.onHit(e, sw))
+    this.legend.sim(this, dt, (e, sw) => this.onHit(e, sw))
     if (h.state === 'dead' && !this.over) {
       this.over = true
       this.overT = 0
@@ -246,7 +257,7 @@ export class Game implements Ctx {
     e.hp -= sw.dmg
     const kill = e.hp <= 0
     if (this.s.knockback) {
-      const kb = kill ? 200 : sw.big ? 190 : 150
+      const kb = sw.kb ?? (kill ? 200 : sw.big ? 190 : 150)
       e.kx = dir.x * kb
       e.ky = dir.y * kb
       if (e.type === 'slime') e.vz = 60
@@ -257,7 +268,7 @@ export class Game implements Ctx {
     this.numbers.push({ x: e.x, y: e.y, z: e.z, text: String(sw.dmg), color: sw.big ? C.gold : C.white, t: 0, dx: (this.rng() - 0.5) * 14 })
     const tier: Tier = kill || sw.big ? 'large' : 'medium'
     const stopsBefore = this.feel.stopsFired, impBefore = this.feel.impactsFired
-    this.feel.feedback(tier, { x: e.x, y: e.y, z: 8 }, { target: e, dir, colors: ENEMY_COLORS[e.type] })
+    this.feel.feedback(tier, { x: e.x, y: e.y, z: 8 }, { target: e, dir, colors: ENEMY_COLORS[e.type], stopMs: sw.stopMs, sparks: sw.sparks })
     this.hitTargets.push(e)
     if (this.s.feelDebug) {
       if (this.feel.impactsFired > impBefore) this.debug('IMPACT FRAME', C.white)
@@ -306,7 +317,7 @@ export class Game implements Ctx {
       this.fx.dust(p.x, p.y, n, 0.6)
       return
     }
-    this.fx.sparks(p.x, p.y, p.z, dir, Math.ceil(n * 0.6))
+    this.fx.sparks(p.x, p.y, p.z, dir, Math.ceil(n * 0.6), o.sparks)
     if (o.colors) this.fx.chunks(p.x, p.y, p.z, o.colors, Math.floor(n * 0.4))
     if (tier === 'large') this.fx.ring(p.x, p.y, C.white, 0.25, 20)
   }
@@ -322,7 +333,7 @@ export class Game implements Ctx {
     this.renderer.render({
       world: this.world, hero: this.hero, hc: this.hc, enemies: this.enemies, particles: this.fx.list,
       numbers: this.numbers, pops: this.pops, feel: this.feel, s: this.s, wave: this.wave, kills: this.kills,
-      banner: this.banner, over: this.over, overT: this.overT
+      banner: this.banner, over: this.over, overT: this.overT, legend: this.legend
     }, { cx: this.camX, cy: this.camY, angle: this.camAngle, time: this.time, realTime: this.realTime }, this.canvas)
   }
 
@@ -346,7 +357,17 @@ export class Game implements Ctx {
         timeScale: this.feel.timeScale(), hitStopMs: Math.round(this.feel.stopLeft * 1000), trauma: r1(this.feel.trauma),
         impactFrame: this.feel.impactLeft > 0, stopsFired: this.feel.stopsFired, impactsFired: this.feel.impactsFired
       },
-      particles: this.fx.list.length
+      particles: this.fx.list.length,
+      charge: {
+        holdMs: Math.round(this.hc.holdT * 1000), chargeS: r1(this.hc.chargeT), tier: this.hc.tier, releasing: h.state === 'release' ? this.hc.relTier : 0,
+        releases: this.hc.releases, airHops: this.hc.airHops
+      },
+      gear: {
+        weapon: this.legend.weapon().id, worn: this.legend.snapshot().items.filter(i => i.kind === 'gear' && i.equipped).map(i => i.id),
+        claimed: [...this.legend.claimed], claiming: this.legend.claim ? { item: this.legend.claim.shrine.item.id, t: r1(this.legend.claim.T) } : null,
+        shrines: this.legend.shrines.map(s => ({ item: s.item.id, x: s.x, y: s.y, claimed: s.claimed })),
+        hazards: this.legend.hazards.length, fx: this.legend.fx.length, timeScale: r1(this.feel.ext)
+      }
     })
   }
 }

@@ -15,7 +15,8 @@ const impact: { key: BoolKey, label: string, hint: string }[] = [
   { key: 'smear', label: 'Sword smear', hint: '2–3 frame arc' },
   { key: 'particles', label: 'Particles', hint: 'Sparks, chunks, dust, leaves' },
   { key: 'damageNumbers', label: 'Damage numbers', hint: '' },
-  { key: 'zoomPunch', label: 'Zoom punch', hint: 'On kills and finishers' }
+  { key: 'zoomPunch', label: 'Zoom punch', hint: 'On kills and finishers' },
+  { key: 'charge', label: 'Charge attack', hint: 'Hold attack: L1 / L2 / L3 release' }
 ]
 
 const sliders: { key: NumKey, label: string, min: number, max: number, step: number, unit: string, scale?: number }[] = [
@@ -24,7 +25,8 @@ const sliders: { key: NumKey, label: string, min: number, max: number, step: num
   { key: 'shake', label: 'Screen shake', min: 0, max: 1, step: 0.05, unit: '%', scale: 100 },
   { key: 'coyoteMs', label: 'Coyote time', min: 0, max: 250, step: 10, unit: 'ms' },
   { key: 'bufferMs', label: 'Input buffer', min: 0, max: 300, step: 10, unit: 'ms' },
-  { key: 'comboGraceMs', label: 'Combo grace', min: 0, max: 300, step: 10, unit: 'ms' }
+  { key: 'comboGraceMs', label: 'Combo grace', min: 0, max: 300, step: 10, unit: 'ms' },
+  { key: 'chargeScale', label: 'Charge time', min: 0.25, max: 2, step: 0.05, unit: '%', scale: 100 }
 ]
 
 function allOff() {

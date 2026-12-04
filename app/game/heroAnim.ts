@@ -3,9 +3,10 @@
 // Cloth joints (cape1/2, tailA/B) are authored "in phase" with the body; the rig delays them
 // 1-2 frames so they overlap and follow through.
 import type { Actor } from './actors'
+import { WEAPONS } from './gear'
 import type { HeroCtl } from './hero'
-import { HERO_BLADE, makeHeroRig } from './heroRig'
-import { pose, RigBank, type Clip, type Frame, type Pose } from './rig'
+import { heroRigDef } from './heroGear'
+import { pose, Rig, RigBank, type Clip, type Frame, type Pose } from './rig'
 
 // ---- helpers
 const leg = (side: 'L' | 'R', thigh: number, knee: number, foot?: number, out = 0, yaw = 0): Pose => ({
@@ -475,16 +476,186 @@ const chargeL3: Clip = {
   ]
 }
 
+// ---- spear set (Moonthorn): twin jabs, twin jabs, a piercing lunge. The shaft stays level:
+// arm + forearm + spear pitch sum to ~10 degrees in every frame.
+const JAB = (reach: number, twist: number, lift: number, extra: Pose = {}): Pose => pose(LUNGE, {
+  root: [-4, 0, twist * 0.3, 0, 2 + reach * 0.03, 0], torso: [-10, 0, twist], head: [6, 0, -twist * 0.85],
+  armR: [84 + lift, 0, 0], foreR: [4], sword: [-80 - lift * 0.6, 0, 0],
+  armL: [-30, 26, 0], foreL: [40], cape1: [-26], cape2: [-18], tailA: [-34], tailB: [-20]
+}, extra)
+const JAB_COIL = (twist: number, extra: Pose = {}): Pose => pose(COIL, {
+  root: [0, 0, twist * 0.3], torso: [-6, 0, twist], head: [4, 0, -twist * 0.9],
+  armR: [-34, -8, 0], foreR: [96], sword: [-52, 0, 0],
+  armL: [50, 10, 30], foreL: [30], cape1: [-10], cape2: [-8], tailA: [-14], tailB: [-10]
+}, extra)
+const thr0: Clip = {
+  name: 'atk0', loop: false,
+  frames: [
+    f(JAB_COIL(-36), 2),
+    f(JAB(40, 26, 0), 2, { smear: {} }),
+    f(pose(JAB_COIL(-10), { armR: [10, -6, 0], foreR: [80], sword: [-80, 0, 0] }), 1),
+    f(JAB(60, 30, 10, { root: [-4, 0, 9, 0, 4, 0] }), 2, { smear: {} }),
+    f(pose(COIL, {
+      root: [0, 0, 4, 0, 1, 0], torso: [-6, 0, 10], head: [4, 0, -8], armR: [40, -6, 0], foreR: [40], sword: [-72, 0, -10],
+      armL: [10, 20, 0], foreL: [34], cape1: [-8], cape2: [-4], tailA: [-10], tailB: [-6]
+    }), 5, { smear: { from: 2, to: 3, fade: true } })
+  ]
+}
+const thr1: Clip = {
+  name: 'atk1', loop: false,
+  frames: [
+    f(JAB_COIL(-30, { armR: [-20, -8, 0], foreR: [70], sword: [-30, 0, 0] }), 2),
+    f(JAB(40, 22, -16, { root: [-8, 0, 6, 0, 2, 0] }), 2, { smear: {} }),
+    f(pose(JAB_COIL(-8), { armR: [20, -6, 0], foreR: [70], sword: [-74, 0, 0] }), 1),
+    f(JAB(60, 30, 18, { root: [-2, 0, 9, 0, 4, 0] }), 2, { smear: {} }),
+    f(pose(COIL, {
+      root: [0, 0, 4, 0, 1, 0], torso: [-6, 0, 10], head: [4, 0, -8], armR: [40, -6, 0], foreR: [40], sword: [-72, 0, -10],
+      armL: [10, 20, 0], foreL: [34], cape1: [-8], cape2: [-4], tailA: [-10], tailB: [-6]
+    }), 5, { smear: { from: 2, to: 3, fade: true } })
+  ]
+}
+const PIERCE = (ty: number, extra: Pose = {}): Pose => pose(leg('L', 54, -50, undefined, 4, 6), leg('R', -42, -8, 50, -4, -10), {
+  root: [-12, 0, 10, 0, ty, 0], torso: [-20, 0, 34], head: [16, 0, -30],
+  armR: [94, 0, 0], foreR: [0], sword: [-84, 0, 0], armL: [-52, 30, 0], foreL: [20],
+  cape1: [-58], cape2: [-24], tailA: [-76], tailB: [-28]
+}, extra)
+const thr2: Clip = {
+  name: 'atk2', loop: false,
+  frames: [
+    f(pose(WIDE, { // deep coil, off hand sighting the target
+      root: [-4, 0, -20, 0, -2, 0, 1.04, 1.04, 0.94], torso: [-14, 0, -48], head: [8, 0, 46],
+      armR: [-44, -10, 0], foreR: [100], sword: [-46, 0, 0], armL: [70, 10, 34], foreL: [20],
+      cape1: [-14], cape2: [-8], tailA: [-18], tailB: [-10]
+    }), 4),
+    f(PIERCE(6), 3, { lift: 1, smear: {} }),
+    f(PIERCE(8, { armR: [98, 0, 0], sword: [-88, 0, 0] }), 3, { smear: { from: 0, to: 1, fade: true } }),
+    f(pose(LUNGE, {
+      root: [-6, 0, 8, 0, 4, 0], torso: [-12, 0, 20], head: [8, 0, -18], armR: [70, 0, 10], foreR: [20], sword: [-80, 0, 0],
+      armL: [-30, 26, 0], foreL: [30], cape1: [-20], cape2: [8], tailA: [-26], tailB: [10]
+    }), 6),
+    f(pose(STANCE, { torso: [-6, 0, 4], head: [4, 0, -4], armR: [30, -8, 10], foreR: [34], sword: [-72, 0, -16] }), 6)
+  ]
+}
+// Moonthorn L3 — comet lunge: coil to the ground, then the whole body goes flat behind the point
+// (5+5 | 3+6 | 8+6+6)
+const COMET_COIL = (sz: number, sw: number): Pose => pose(WIDE, {
+  root: [-6, 0, -24, 0, -3, 0, 1.06, 1.06, sz], torso: [-18, 0, -54], head: [10, 0, 52],
+  armR: [-50, -12, 0], foreR: [104], sword: [sw, 0, 0], armL: [76, 8, 36], foreL: [10],
+  cape1: [-20], cape2: [-12], tailA: [-28], tailB: [-14]
+})
+const COMET = (ty: number): Pose => pose(leg('L', 60, -40, 10, 4, 6), leg('R', -52, -6, 60, -4, -10), {
+  root: [-24, 0, 12, 0, ty, 0], torso: [-26, 0, 36], head: [30, 0, -34],
+  armR: [100, 0, 0], foreR: [0], sword: [-76, 0, 0], armL: [-60, 34, 0], foreL: [10],
+  cape1: [-74], cape2: [-30], tailA: [-96], tailB: [-34]
+})
+const cometL3: Clip = {
+  name: 'chargeL3', loop: false,
+  frames: [
+    f(COMET_COIL(0.9, -44), 5),
+    f(COMET_COIL(0.86, -40), 5),
+    f(COMET(8), 3, { lift: 2, smear: {} }),
+    f(COMET(10), 6, { lift: 2, smear: { from: 1, to: 2 } }),
+    f(pose(LUNGE_R, { // skid
+      root: [-8, 0, 20, 0, 4, 0], torso: [-16, 0, 30], head: [10, 0, -26], armR: [80, 0, 20], foreR: [10], sword: [-80, 0, 0],
+      armL: [20, 44, 0], foreL: [40], cape1: [-30], cape2: [16], tailA: [-40], tailB: [20]
+    }), 8, { smear: { from: 1, to: 2, fade: true } }),
+    f(pose(COIL, {
+      root: [0, 0, 10, 0, 2, 0], torso: [-8, 0, 16], head: [6, 0, -14], armR: [50, -6, 10], foreR: [34], sword: [-74, 0, -8],
+      armL: [10, 20, 0], foreL: [34], cape1: [-8], cape2: [-4], tailA: [-10], tailB: [-6]
+    }), 6),
+    f(pose(STANCE, { torso: [-8, 0, -10], armR: [24, -8, 0], foreR: [30], sword: [-72, 0, -18] }), 6)
+  ]
+}
+
+// ---- claiming a legendary: look up, reach, raise it overhead (held while the title card shows),
+// then thrust the blade to the sky once the gear has assembled. Driven on REAL time by legend.ts.
+const FEET = pose(leg('L', 6, -6, undefined, 7, 10), leg('R', -6, -4, undefined, -7, -12))
+const RAISE = (cape: number, sz: number): Pose => pose(FEET, {
+  root: [0, 0, 0, 0, 0, 0, 1, 1, sz], torso: [8, 0, 0], head: [22, 0, 0],
+  armL: [178, 6, 0], foreL: [0], armR: [20, -30, 0], foreR: [20], sword: [-80, 0, -40],
+  cape1: [cape], cape2: [cape * 0.7], tailA: [cape * 1.3], tailB: [cape * 0.8]
+})
+const claim: Clip = {
+  name: 'claim', loop: false,
+  frames: [
+    f(pose(leg('L', 30, -50, undefined, 6, 8), leg('R', 20, -46, undefined, -6, -10), {
+      root: [0, 0, 0, 0, 0, 0, 1.04, 1.04, 0.95], torso: [-6, 0, 0], head: [16, 0, 0],
+      armL: [20, 22, 0], foreL: [20], armR: [10, -16, 0], foreR: [30], sword: [-72, 0, -25],
+      cape1: [-6], cape2: [-4], tailA: [-8], tailB: [-6]
+    }), 6),
+    f(pose(FEET, {
+      torso: [4, 0, 0], head: [20, 0, 0], armL: [118, 14, 0], foreL: [24], armR: [14, -18, 0], foreR: [26], sword: [-76, 0, -30],
+      cape1: [-14], cape2: [-8], tailA: [-18], tailB: [-10]
+    }), 5),
+    f(RAISE(-30, 1.05), 6, { lift: 1 }),
+    f(RAISE(-42, 1.03), 10),
+    f(RAISE(-34, 1.04), 10)
+  ]
+}
+const claimEnd: Clip = {
+  name: 'claimEnd', loop: false,
+  frames: [
+    f(pose(WIDE, { // the new power answers: blade to the sky
+      root: [0, 0, 0, 0, 0, 0, 1, 1, 1.03], torso: [6, 0, -10], head: [18, 0, 8],
+      armR: [178, -8, 0], foreR: [0], sword: [-82, 0, 0], armL: [10, 30, 0], foreL: [92],
+      cape1: [-56], cape2: [-34], tailA: [-70], tailB: [-40]
+    }), 5, { lift: 1 }),
+    f(pose(WIDE, {
+      torso: [4, 0, -10], head: [14, 0, 8], armR: [174, -8, 0], foreR: [0], sword: [-80, 0, 0], armL: [10, 30, 0], foreL: [90],
+      cape1: [-36], cape2: [-16], tailA: [-44], tailB: [-20]
+    }), 30),
+    f(STANCE, 6)
+  ]
+}
+
 // the bind pose, for the check sheet
 const rest: Clip = { name: 'rest', loop: false, frames: [f({}, 60)] }
 
 export const HERO_CLIPS: Clip[] = [idle, run, atk0, atk1, atk2, roll, hop, land, hurt, death, sink,
-  charge, chargeTier, chargeL1, chargeL2, chargeL3, rest]
+  charge, chargeTier, chargeL1, chargeL2, chargeL3, claim, claimEnd, rest]
 
-let bank: RigBank | null = null
-export function heroBank(): RigBank {
-  if (!bank) bank = new RigBank(makeHeroRig(), HERO_CLIPS, HERO_BLADE)
-  return bank
+// Clip set for a weapon: heavy / swept blades reuse the sword clips on their own cadence, the
+// spear brings its own attacks and finisher.
+function clipsFor(weapon: number): Clip[] {
+  const w = WEAPONS[weapon]!
+  if (w.thrust) return HERO_CLIPS.map(c => c.name === 'atk0' ? thr0 : c.name === 'atk1' ? thr1 : c.name === 'atk2' ? thr2 : c.name === 'chargeL3' ? cometL3 : c)
+  if (!w.ticks) return HERO_CLIPS
+  return HERO_CLIPS.map((c) => {
+    const m = /^atk(\d)$/.exec(c.name)
+    if (!m) return c
+    const tk = w.ticks![Number(m[1])]!
+    return { ...c, frames: c.frames.map((fr, i) => ({ ...fr, ticks: tk[i] ?? fr.ticks })) }
+  })
+}
+
+// One bank per loadout (weapon | worn gear << 2), built on first use. A handful stay warm.
+const banks = new Map<number, RigBank>()
+let active = 0
+export function heroBank(key = active): RigBank {
+  let b = banks.get(key)
+  if (b) {
+    banks.delete(key)
+    banks.set(key, b)
+    return b
+  }
+  const { def, blade } = heroRigDef(key & 3, key >> 2)
+  b = new RigBank(new Rig(def), clipsFor(key & 3), blade)
+  banks.set(key, b)
+  if (banks.size > 5) {
+    for (const k of banks.keys()) {
+      if (k !== active && k !== key) {
+        banks.delete(k)
+        break
+      }
+    }
+  }
+  return b
+}
+export function setHeroLoadout(key: number) {
+  active = key
+}
+export function heroLoadout() {
+  return active
 }
 
 export const LAND_TICKS = 6
@@ -499,6 +670,12 @@ export function heroAnim(a: Actor, hc: HeroCtl, squash: boolean): { clip: string
       if (squash && hc.landT * 60 < (a.state === 'run' ? 3 : LAND_TICKS)) return { clip: 'land', tick: hc.landT * 60 + 1e-4 }
       return a.state === 'run' ? { clip: 'run', tick: a.walk * 5 + 1e-4 } : { clip: 'idle', tick: t }
     case 'attack': return { clip: 'atk' + Math.max(0, hc.combo), tick: t }
+    case 'charge':
+      // each tier reached snaps the pose, then he sinks back into the trembling wind-up
+      if (hc.tier > 0 && hc.tierT * 60 < 11) return { clip: 'chargeTier', tick: hc.tierT * 60 + 1e-4 }
+      return { clip: 'charge', tick: t }
+    case 'release': return { clip: 'chargeL' + hc.relTier, tick: t }
+    case 'claim': return { clip: hc.claimClip, tick: hc.claimTick + 1e-4 }
     case 'roll': return { clip: 'roll', tick: t }
     case 'hop':
       if (squash && t < 2) return { clip: 'hop', tick: 0, z: 0 }

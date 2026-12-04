@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { FeelSettings } from '~/game/feel'
 import type { Game } from '~/game/game'
+import type { GearSnapshot } from '~/game/gear'
 
 const props = defineProps<{ settings: FeelSettings }>()
+const emit = defineEmits<{ gear: [snapshot: GearSnapshot] }>()
 const wrap = ref<HTMLDivElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
@@ -30,6 +32,8 @@ onMounted(async () => {
     if (game) game.manual = false
   }
   w.__game = game
+  game.legend.onChange = s => emit('gear', s)
+  emit('gear', game.legend.snapshot())
   game.start()
   ready.value = true
   ro = new ResizeObserver(fit)
@@ -44,6 +48,13 @@ onBeforeUnmount(() => {
   game?.stop()
   ro?.disconnect()
   game = null
+})
+
+defineExpose({
+  equipWeapon: (i: number) => game?.legend.equipWeapon(i),
+  toggleGear: (i: number) => game?.legend.toggleGear(i),
+  grantAll: () => game?.legend.grantAll(),
+  resetGear: () => game?.legend.resetAll()
 })
 
 function focusGame() {

@@ -60,6 +60,7 @@ export interface SmearSpec {
   from: Pose
   to: Pose
   fade: boolean // afterglow: thinner + dithered
+  mats?: [number, number, number] // smear sheet materials: hot edge, mid, deep (default white / cyan / sky)
 }
 
 const D2R = Math.PI / 180
@@ -96,6 +97,7 @@ export class Rig {
   private vol = new Uint8Array(OW * OH * ON)
   private vjit = new Int8Array(OW * OH * ON)
   private T = new Float64Array(0)
+  lastGround = 0 // rest-space z of the ground plane in the most recent build()
 
   constructor(def: RigDef) {
     this.def = def
@@ -267,6 +269,7 @@ export class Rig {
       bx1 = by1 = bz1 = 0
     }
     const ground = gz < ON ? gz : bz0 // the lowest grounded voxel stands on the ground
+    this.lastGround = ground
     if (smear) {
       const put = (x: number, y: number, z: number, m: number) => {
         x = Math.round(x)
@@ -289,6 +292,7 @@ export class Rig {
       const K = Math.max(8, Math.ceil(travel * 2.4))
       const len = Math.hypot(smear.b[0] - smear.a[0], smear.b[1] - smear.a[1], smear.b[2] - smear.a[2])
       const L = Math.ceil(len * 1.6)
+      const [mW, mC, mS] = smear.mats ?? [MAT.smearW, MAT.smearC, MAT.smearS]
       for (let k = 0; k <= K; k++) {
         const t = k / K
         const Tk = this.solve(lerpPose(smear.from, smear.to, t)), o = pi * 12
@@ -307,7 +311,7 @@ export class Rig {
           const h = hash3(Math.round(qx), Math.round(qy), Math.round(qz), 91)
           // dither out the old end of the sweep (and the whole afterglow)
           if (smear.fade ? h < 0.5 : t < 0.35 && h > t / 0.35 + 0.15) continue
-          const m = edge > 0.66 ? MAT.smearW : edge > 0.3 ? MAT.smearC : MAT.smearS
+          const m = edge > 0.66 ? mW : edge > 0.3 ? mC : mS
           put(qx, qy, qz, m)
           put(qx, qy, qz + 1, m)
           put(qx + 1, qy, qz, m)
@@ -359,7 +363,9 @@ export interface CClip {
   total: number
 }
 
-export interface Blade { part: string, a: [number, number, number], b: [number, number, number] }
+export interface Blade { part: string, a: [number, number, number], b: [number, number, number], mats?: [number, number, number] }
+
+let bankUid = 0
 
 // A rig + its clips + the caches. One per character type.
 export class RigBank {
@@ -375,6 +381,9 @@ export class RigBank {
   private shadows = new Map<number, ShadowMask>()
   private queue: number[] = []
   private blade: Blade | null
+  private grounds = new Map<number, number>()
+  private anchors = new Map<string, [number, number, number]>()
+  uid = ++bankUid
 
   constructor(rig: Rig, clips: Clip[], blade: Blade | null = null) {
     this.rig = rig
@@ -426,6 +435,7 @@ export class RigBank {
       return m
     }
     m = this.rig.build(`${this.rig.def.name}:${f.clip}${f.index}`, f.pose, withSmear ? f.smear! : undefined)
+    this.grounds.set(f.id, this.rig.lastGround)
     this.builds++
     this.models.set(k, m)
     if (this.models.size > this.modelCap) this.models.delete(this.models.keys().next().value!)
@@ -463,6 +473,23 @@ export class RigBank {
     if (this.shadows.size > this.spriteCap) this.shadows.delete(this.shadows.keys().next().value!)
     return sh
   }
+
+  // Where a rest-space point of `part` sits in frame f, relative to the actor's ground point
+  // (model x, y; z = height above the ground). For effects that hang off the pose (glints, glow).
+  anchor(f: CFrame, part: string, pt: [number, number, number]): [number, number, number] {
+    const k = `${f.id}|${part}|${pt[0]},${pt[1]},${pt[2]}`
+    let a = this.anchors.get(k)
+    if (!a) {
+      if (!this.grounds.has(f.id)) this.model(f, false)
+      const q = this.rig.point(f.pose, part, pt)
+      const [cx, cy] = this.rig.def.center
+      a = [q[0] - cx, q[1] - cy, q[2] - this.grounds.get(f.id)!]
+      this.anchors.set(k, a)
+    }
+    return a
+  }
+
+  get bladeDef() { return this.blade }
 
   has(f: CFrame, bucket: number, cam8: number, smear = true) {
     return this.sprites.has(((f.id * 2 + (smear && f.smear ? 1 : 0)) * BUCKETS + bucket) * 8 + cam8)

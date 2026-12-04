@@ -1,8 +1,13 @@
 // Hero controller: run, 3-hit combo with grace window, dodge roll with i-frames,
 // hop with coyote time off stream banks, input buffering on every action.
+// Hold attack past the swing to charge (three tiers), release to unleash. The equipped
+// legendary weapon supplies the swings; worn gear adds the air hop / glide / fast charge.
 import { angDiff, setState, squash, type Actor } from './actors'
 import type { Ctx } from './ctx'
+import { CHARGE_ENTER, GearBit, TIER_AT, WEAPONS, type Swing } from './gear'
 import { C } from './palette'
+
+export type { Swing } from './gear'
 
 const RUN_FPS = 12
 
@@ -14,25 +19,18 @@ const ROLL_IFRAMES = 0.22
 export const HURT_IFRAMES = 0.85
 export const REST_BLADE = 2.3 // resting blade angle (hit-test bookkeeping only; the rig poses the sword)
 
-export interface Swing {
-  dmg: number
-  from: number // blade angle relative to facing (0 = straight ahead)
-  to: number
-  windup: number
-  active: number
-  recover: number
-  reach: number
-  lunge: number
-  big: boolean
-}
+// The starter sword's swings (kept for reference; the live set comes from the equipped weapon).
+export const SWINGS: Swing[] = WEAPONS[0]!.swings
 
-export const SWINGS: Swing[] = [
-  // 1: horizontal slash right → left, 2: rising backhand left → right, 3: leaping overhead chop.
-  // Timings are unchanged from the pre-rig build; the clips in heroAnim.ts are cut to them.
-  { dmg: 1, from: 1.7, to: -1.5, windup: 0.05, active: 0.09, recover: 0.16, reach: 30, lunge: 70, big: false },
-  { dmg: 1, from: -1.6, to: 1.6, windup: 0.05, active: 0.09, recover: 0.16, reach: 30, lunge: 70, big: false },
-  { dmg: 2, from: -1.2, to: 1.2, windup: 0.1, active: 0.14, recover: 0.26, reach: 36, lunge: 120, big: true }
+const T = 1 / 60
+// Charged releases, in 60 Hz ticks (cut to the chargeL1/L2/L3 clips): windup | active | recover.
+export const RELEASE = [
+  { w: 0, a: 0, r: 0 },
+  { w: 3, a: 6, r: 17 }, // L1: heavy rising cut
+  { w: 3, a: 12, r: 11 }, // L2: full spin + shockwave
+  { w: 10, a: 9, r: 20 } // L3: the finisher (per weapon)
 ]
+const CHARGE_WALK = 0.34 // movement speed while winding up
 
 export interface HeroCtl {
   combo: number // index of current/last swing
@@ -50,12 +48,30 @@ export interface HeroCtl {
   bufferedActions: number
   airMoveX: number
   airMoveY: number
+  // --- charge move
+  holdT: number // real-ish game seconds attack has been held (in a chargeable state)
+  chargeT: number // nominal charge seconds (holdT scaled by the Feel Lab scale and the crown)
+  tier: number // 0..3 reached while winding up
+  tierT: number // game s since the last tier-up (pose snap + flash)
+  relTier: number // tier being released
+  relFired: number // release sub-events already fired (shockwave / impact)
+  relX: number // where the release started (comet lunge path)
+  relY: number
+  releases: [number, number, number] // counts per tier (tests / readouts)
+  // --- gear
+  airHops: number // air hops used since leaving the ground (Harefoot Greaves)
+  rollId: number // swing id of the current glide (Owlwing Mantle)
+  // --- claim sequence (driven by the legend system on real time)
+  claimClip: string
+  claimTick: number
 }
 
 export function makeHeroCtl(x: number, y: number): HeroCtl {
   return {
     combo: -1, swingId: 0, grace: 0, iframes: 0, rollDir: { x: 0, y: 1 }, lastSupported: 0, safeX: x, safeY: y,
-    bladeAngle: REST_BLADE, bladePrev: REST_BLADE, landT: 1, coyoteHops: 0, bufferedActions: 0, airMoveX: 0, airMoveY: 0
+    bladeAngle: REST_BLADE, bladePrev: REST_BLADE, landT: 1, coyoteHops: 0, bufferedActions: 0, airMoveX: 0, airMoveY: 0,
+    holdT: 0, chargeT: 0, tier: 0, tierT: 9, relTier: 0, relFired: 0, relX: x, relY: y, releases: [0, 0, 0],
+    airHops: 0, rollId: -1, claimClip: 'claim', claimTick: 0
   }
 }
 
@@ -72,14 +88,24 @@ function swingPhase(sw: Swing, t: number) {
 }
 
 export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (e: Actor, sw: Swing) => void) {
-  const { input, s, world } = ctx
+  const { input, s, world, legend } = ctx
   const buf = s.bufferMs / 1000
+  const weapon = legend.weapon()
+  const SW = weapon.swings
   h.stateT += dt
   h.sqT += dt
   hc.iframes = Math.max(0, hc.iframes - dt)
   hc.grace = Math.max(0, hc.grace - dt)
   hc.landT += dt
+  hc.tierT += dt
   if (h.state === 'dead') return
+  if (h.state === 'claim') {
+    // the claim sequence owns him (legend.ts, real time)
+    h.vx = 0
+    h.vy = 0
+    hc.holdT = 0
+    return
+  }
 
   const ax = input.axis()
   const moveW = camToWorld(ctx, ax.x, ax.y)
@@ -114,7 +140,7 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
     }
     return
   }
-  if (grounded && !supported && h.state !== 'hop') {
+  if (grounded && !supported && h.state !== 'hop' && !(h.state === 'release' && h.stateT < (RELEASE[hc.relTier]!.w + RELEASE[hc.relTier]!.a) * T)) {
     if (sinceSupport > coyote + 1e-6) {
       setState(h, 'fall')
       ctx.fx.splash(h.x, h.y, 14)
@@ -124,7 +150,7 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
   }
 
   const canAct = h.state === 'idle' || h.state === 'run'
-  const sw = h.state === 'attack' ? SWINGS[hc.combo]! : null
+  const sw = h.state === 'attack' ? SW[hc.combo]! : null
   const ph = sw ? swingPhase(sw, h.stateT) : null
 
   // --- hop (buffered; coyote applies after leaving a bank) ---
@@ -141,6 +167,7 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
         if (s.feelDebug) ctx.debug(`COYOTE HOP +${Math.round(sinceSupport * 1000)}MS`, C.cyan)
       }
       setState(h, 'hop')
+      hc.airHops = 0
       h.vz = HOP_V
       const dirx = moving ? moveW.x : Math.cos(h.facing) * 0.0
       const diry = moving ? moveW.y : Math.sin(h.facing) * 0.0
@@ -152,7 +179,7 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
   }
 
   // --- dodge roll (buffered) ---
-  if (h.state !== 'roll' && h.state !== 'hop' && h.state !== 'hurt' && (canAct || ph === 'recover' || ph === 'windup')) {
+  if (h.state !== 'roll' && h.state !== 'hop' && h.state !== 'hurt' && (canAct || ph === 'recover' || ph === 'windup' || h.state === 'charge')) {
     const b = input.buffered('dodge', buf)
     if (b.ok) {
       if (b.age > 1 / 60 + 1e-6) hc.bufferedActions++
@@ -162,9 +189,45 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
       hc.rollDir = { x: d.x / l, y: d.y / l }
       h.facing = Math.atan2(hc.rollDir.y, hc.rollDir.x)
       hc.iframes = Math.max(hc.iframes, ROLL_IFRAMES)
+      if (legend.has(GearBit.Mantle)) {
+        // Owlwing Mantle: the roll is a glide — invulnerable the whole way, cuts what it passes
+        hc.iframes = Math.max(hc.iframes, ROLL_T + 0.04)
+        hc.rollId = ++hc.swingId
+      } else hc.rollId = -1
       squash(h, 1)
       ctx.fx.dust(h.x, h.y, 5)
     }
+  }
+
+  // --- charge bookkeeping: hold attack through / after a swing to wind up
+  const held = s.charge && input.held.has('attack')
+  const chargeable = h.state === 'attack' || h.state === 'charge' || h.state === 'idle' || h.state === 'run'
+  if (h.state === 'charge' && !held) {
+    // released: unleash the tier reached (a short hold just relaxes)
+    if (hc.tier > 0) {
+      hc.relTier = hc.tier
+      hc.relFired = 0
+      hc.relX = h.x
+      hc.relY = h.y
+      hc.releases[hc.tier - 1]!++
+      hc.swingId++
+      hc.combo = -1
+      hc.grace = 0
+      if (moving) h.facing = Math.atan2(moveW.y, moveW.x)
+      if (hc.tier >= 2) hc.iframes = Math.max(hc.iframes, hc.tier === 3 ? 0.6 : 0.25)
+      setState(h, 'release')
+      legend.onRelease(ctx, hc.tier)
+    } else setState(h, moving ? 'run' : 'idle')
+    hc.tier = 0
+  }
+  if (held && chargeable) {
+    hc.holdT += dt
+    const scale = Math.max(0.05, s.chargeScale) * (legend.has(GearBit.Crown) ? 0.5 : 1)
+    hc.chargeT = hc.holdT / scale
+  } else {
+    hc.holdT = 0
+    hc.chargeT = 0
+    if (h.state !== 'charge') hc.tier = 0
   }
 
   // --- attack / combo ---
@@ -183,15 +246,31 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
     }
     hc.combo = next
     hc.swingId++
+    hc.relFired = 0
     if (moving) h.facing = Math.atan2(moveW.y, moveW.x)
     setState(h, 'attack')
-    hc.bladeAngle = SWINGS[next]!.from
+    hc.bladeAngle = SW[next]!.from
     hc.bladePrev = hc.bladeAngle
-    if (SWINGS[next]!.big) squash(h, 1)
+    if (SW[next]!.big) squash(h, 1)
     return true
   }
-  if (canAct) tryAttack()
-  else if (h.state === 'attack' && ph === 'recover') tryAttack()
+  if (canAct) {
+    // a fresh press always swings; only a hold that outlived the swing winds up
+    if (!tryAttack() && held && hc.holdT >= CHARGE_ENTER) {
+      setState(h, 'charge')
+      hc.tier = 0
+      hc.tierT = 9
+      legend.onChargeStart(ctx)
+    }
+  } else if (h.state === 'attack' && ph === 'recover') tryAttack()
+  if (h.state === 'charge') {
+    const tier = hc.chargeT >= TIER_AT[2]! ? 3 : hc.chargeT >= TIER_AT[1]! ? 2 : hc.chargeT >= TIER_AT[0]! ? 1 : 0
+    if (tier > hc.tier) {
+      hc.tier = tier
+      hc.tierT = 0
+      legend.onTier(ctx, tier)
+    }
+  }
 
   // --- state updates ---
   switch (h.state) {
@@ -215,8 +294,121 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
       hc.bladeAngle += (REST_BLADE - hc.bladeAngle) * Math.min(1, dt * 14)
       break
     }
+    case 'charge': {
+      // slowed shuffle; he keeps turning to face where you steer
+      if (moving) {
+        h.vx = moveW.x * RUN * CHARGE_WALK
+        h.vy = moveW.y * RUN * CHARGE_WALK
+        h.facing = Math.atan2(moveW.y, moveW.x)
+      } else {
+        h.vx *= Math.exp(-20 * dt)
+        h.vy *= Math.exp(-20 * dt)
+      }
+      break
+    }
+    case 'release': {
+      const tier = hc.relTier, R = RELEASE[tier]!
+      const w = R.w * T, a = R.a * T, t = h.stateT
+      const fwd = { x: Math.cos(h.facing), y: Math.sin(h.facing) }
+      const base = SW[2]!
+      const hit = (e2: Actor, dmg: number, stopMs: number) => {
+        e2.lastHitSwing = hc.swingId
+        onHit(e2, { ...base, dmg, big: true, stopMs, sparks: weapon.sparks, kb: 240 })
+      }
+      if (t >= w + a + R.r * T) {
+        setState(h, moving ? 'run' : 'idle')
+        break
+      }
+      if (tier === 1) {
+        // heavy rising cut: a wide arc with a long lunge
+        if (t < w) {
+          h.vx = 0
+          h.vy = 0
+        } else if (t < w + a) {
+          const k = (t - w) / a
+          h.vx = fwd.x * 150 * (1 - k)
+          h.vy = fwd.y * 150 * (1 - k)
+          const ang = 2.2 - 4.5 * (1 - (1 - k) * (1 - k))
+          const reach = base.reach + 6 + weapon.chargeReach
+          for (const e2 of ctx.enemies) {
+            if (e2.dead || e2.spawnT < 1 || e2.lastHitSwing === hc.swingId) continue
+            const dx = e2.x - h.x, dy = e2.y - h.y, d = Math.hypot(dx, dy)
+            if (d > reach + e2.r) continue
+            const rel = angDiff(Math.atan2(dy, dx), h.facing)
+            if (d < e2.r + 4 || (rel >= ang - 0.35 && rel <= 2.55)) hit(e2, 3 + weapon.chargeDmg, 110)
+          }
+        } else {
+          h.vx *= Math.exp(-14 * dt)
+          h.vy *= Math.exp(-14 * dt)
+        }
+      } else if (tier === 2) {
+        // spin: everything around him, then a shockwave rolls out
+        if (t < w) {
+          h.vx = 0
+          h.vy = 0
+        } else if (t < w + a) {
+          h.vx = fwd.x * 46
+          h.vy = fwd.y * 46
+          const reach = base.reach + 8 + weapon.chargeReach
+          for (const e2 of ctx.enemies) {
+            if (e2.dead || e2.spawnT < 1 || e2.lastHitSwing === hc.swingId) continue
+            if (Math.hypot(e2.x - h.x, e2.y - h.y) <= reach + e2.r) hit(e2, 4 + weapon.chargeDmg, 120)
+          }
+          if (!hc.relFired && t >= w + a * 0.5) {
+            hc.relFired = 1
+            legend.shockwave(ctx, h.x, h.y, reach)
+          }
+        } else {
+          h.vx *= Math.exp(-14 * dt)
+          h.vy *= Math.exp(-14 * dt)
+        }
+      } else if (weapon.l3 === 'comet') {
+        // Moonthorn: a lunge that goes through everything in a line
+        if (t < w) {
+          h.vx = 0
+          h.vy = 0
+        } else if (t < w + a) {
+          if (!hc.relFired) {
+            hc.relFired = 1
+            hc.relX = h.x
+            hc.relY = h.y
+            legend.cometStart(ctx, h.x, h.y, h.facing)
+          }
+          h.vx = fwd.x * 760
+          h.vy = fwd.y * 760
+          for (const e2 of ctx.enemies) {
+            if (e2.dead || e2.spawnT < 1 || e2.lastHitSwing === hc.swingId) continue
+            const dx = e2.x - h.x, dy = e2.y - h.y
+            const along = dx * fwd.x + dy * fwd.y, side = Math.abs(-dx * fwd.y + dy * fwd.x)
+            if (along > -14 && along < base.reach + 6 && side < 15 + e2.r) hit(e2, 8, 90)
+          }
+        } else {
+          if (hc.relFired === 1) {
+            hc.relFired = 2
+            legend.cometEnd(ctx, hc.relX, hc.relY, h.x, h.y, h.facing)
+          }
+          h.vx *= Math.exp(-16 * dt)
+          h.vy *= Math.exp(-16 * dt)
+        }
+      } else {
+        // leap, hang, bring it down: the impact lands a blade's length ahead
+        const impactAt = w + 3 * T
+        if (t < 3 * T || t >= impactAt) {
+          h.vx *= Math.exp(-30 * dt)
+          h.vy *= Math.exp(-30 * dt)
+        } else {
+          h.vx = fwd.x * 120
+          h.vy = fwd.y * 120
+        }
+        if (!hc.relFired && t >= impactAt) {
+          hc.relFired = 1
+          legend.l3Impact(ctx, h.x + fwd.x * 26, h.y + fwd.y * 26, h.facing)
+        }
+      }
+      break
+    }
     case 'attack': {
-      const sw2 = SWINGS[hc.combo]!
+      const sw2 = SW[hc.combo]!
       const p = swingPhase(sw2, h.stateT)
       hc.bladePrev = hc.bladeAngle
       const fwd = { x: Math.cos(h.facing), y: Math.sin(h.facing) }
@@ -226,6 +418,15 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
         h.vy = 0
       } else if (p === 'active') {
         const k = (h.stateT - sw2.windup) / sw2.active
+        // multi-hit swings (spear jabs) re-arm part-way through the active window
+        if (sw2.hits && sw2.hits > 1 && hc.relFired < Math.min(sw2.hits - 1, Math.floor(k * sw2.hits))) {
+          hc.relFired++
+          hc.swingId++
+        }
+        if (hc.combo === 2 && hc.relFired < 9 && k >= 0.55) {
+          hc.relFired = 9
+          legend.onFinisher(ctx, h, sw2)
+        }
         const e = 1 - (1 - k) * (1 - k)
         hc.bladeAngle = sw2.from + (sw2.to - sw2.from) * e
         h.vx = fwd.x * sw2.lunge * (1 - k)
@@ -256,14 +457,38 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
     }
     case 'roll': {
       const k = h.stateT / ROLL_T
-      const sp = 200 * (1 - k) + 50 * k
+      const glide = hc.rollId >= 0
+      const sp = (200 * (1 - k) + 50 * k) * (glide ? 1.35 : 1)
       h.vx = hc.rollDir.x * sp
       h.vy = hc.rollDir.y * sp
+      if (glide) {
+        legend.glideTrail(ctx, h)
+        for (const e2 of ctx.enemies) {
+          if (e2.dead || e2.spawnT < 1 || e2.lastHitSwing === hc.rollId) continue
+          if (Math.hypot(e2.x - h.x, e2.y - h.y) > 15 + e2.r) continue
+          e2.lastHitSwing = hc.rollId
+          onHit(e2, { ...SW[0]!, dmg: 2, big: false, stopMs: 40, sparks: [C.white, C.cyan, C.cream], kb: 120 })
+        }
+      }
       if (ctx.rng() < 0.3) ctx.fx.dust(h.x, h.y, 1, 0.5)
       if (h.stateT >= ROLL_T) setState(h, moving ? 'run' : 'idle')
       break
     }
     case 'hop': {
+      // Harefoot Greaves: one more hop off thin air (composes with a coyote hop off the bank)
+      if (legend.has(GearBit.Greaves) && hc.airHops < 1 && h.stateT > 0.09 && h.z > 2) {
+        const b = input.buffered('hop', Math.min(buf, 0.1))
+        if (b.ok) {
+          hc.airHops++
+          h.vz = HOP_V * 0.96
+          h.stateT = 0.05
+          if (moving) {
+            hc.airMoveX = moveW.x * RUN * 1.2
+            hc.airMoveY = moveW.y * RUN * 1.2
+          }
+          legend.airHop(ctx, h)
+        }
+      }
       // limited air control on top of launch momentum
       if (moving) {
         hc.airMoveX += (moveW.x * RUN * 1.1 - hc.airMoveX) * Math.min(1, dt * 4)

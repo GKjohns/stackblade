@@ -1,6 +1,8 @@
 import type { Actor } from './actors'
 import type { Feel, FeelSettings } from './feel'
+import type { HeroCtl } from './hero'
 import type { Input } from './input'
+import type { Legend } from './legend'
 import type { Particles } from './particles'
 import type { Rng } from './rng'
 import type { World } from './world'
@@ -19,7 +21,9 @@ export interface Ctx {
   time: number // game seconds
   camAngle: number
   hero: Actor
+  heroCtl: HeroCtl
   enemies: Actor[]
+  legend: Legend
   numbers: DamageNumber[]
   pops: DebugPop[]
   debug(text: string, color?: number): void

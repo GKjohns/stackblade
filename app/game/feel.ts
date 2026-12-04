@@ -20,6 +20,8 @@ export interface FeelSettings {
   comboGraceMs: number
   slowMo: boolean
   feelDebug: boolean
+  charge: boolean // hold attack to charge (L1 / L2 / L3)
+  chargeScale: number // multiplies the time each charge tier takes
 }
 
 export const DEFAULT_FEEL: FeelSettings = {
@@ -40,7 +42,9 @@ export const DEFAULT_FEEL: FeelSettings = {
   bufferMs: 150,
   comboGraceMs: 130,
   slowMo: false,
-  feelDebug: true
+  feelDebug: true,
+  charge: true,
+  chargeScale: 1
 }
 
 export type Tier = 'small' | 'medium' | 'large'
@@ -54,6 +58,8 @@ export interface FeedbackOpts {
   dir?: { x: number, y: number }
   colors?: number[]
   trauma?: number
+  stopMs?: number // hit stop override (heavy weapons, charged releases)
+  sparks?: number[] // spark colours (per weapon)
 }
 
 export interface FeelHooks {
@@ -77,6 +83,7 @@ export class Feel {
   impactLog: number[] = [] // real timestamps of impact frames (cap 3/s)
   zoom = 0 // zoom punch amount (decays in real time)
   realTime = 0
+  ext = 1 // external time scale (claim sequence, L3 time dilation); owned by legend.ts
   stopsFired = 0
   impactsFired = 0
   hooks: FeelHooks
@@ -90,19 +97,19 @@ export class Feel {
 
   timeScale() {
     if (this.stopLeft > 0) return 0
-    return this.s.slowMo ? 0.25 : 1
+    return (this.s.slowMo ? 0.25 : 1) * this.ext
   }
 
   addTrauma(t: number) {
     this.trauma = Math.min(1, this.trauma + t)
   }
 
-  hitStop(ms: number) {
+  hitStop(ms: number, cap = 0.15) {
     if (!this.s.hitStop || ms <= 0) return false
     // skip hits that land during an active stop; newest stop wins otherwise
-    if (this.stopLeft > 0) return false
+    if (this.stopLeft > 0 && cap <= 0.15) return false
     this.stopId++
-    this.stopLeft = Math.min(0.15, ms / 1000)
+    this.stopLeft = Math.min(cap, ms / 1000)
     this.stopsFired++
     return true
   }
@@ -112,7 +119,7 @@ export class Feel {
     this.addTrauma(opts.trauma ?? t.trauma)
     if (this.s.particles) this.hooks.particles(tier, pos, opts, t.particles)
     if (tier === 'small') return
-    const stopped = this.hitStop(tier === 'large' ? this.s.hitStopLargeMs : this.s.hitStopMedMs)
+    const stopped = this.hitStop(opts.stopMs ?? (tier === 'large' ? this.s.hitStopLargeMs : this.s.hitStopMedMs))
     if (opts.target && this.s.flash) {
       // flash covers the freeze plus a couple of frames after it (real time)
       const dur = (stopped ? this.stopLeft : 0) + 0.07
@@ -131,6 +138,16 @@ export class Feel {
         }
       }
     }
+  }
+
+  // Scripted impact frame (L3 finishers, the claim flash): honours the toggle and reduce-flashing.
+  impact(sec = 0.05) {
+    if (!this.s.impactFrames) return false
+    this.impactLog.push(this.realTime)
+    this.impactLeft = sec
+    this.impactTint = this.s.reduceFlashing
+    this.impactsFired++
+    return true
   }
 
   update(realDt: number) {

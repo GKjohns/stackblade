@@ -2,18 +2,25 @@
 // (and presses made during a hit-stop freeze) resolve against the simulation clock.
 
 export type Action = 'attack' | 'dodge' | 'hop' | 'rotL' | 'rotR' | 'restart'
+  | 'w1' | 'w2' | 'w3' | 'w4' | 'g1' | 'g2' | 'g3' | 'grant'
 
 const KEYMAP: Record<string, Action | 'up' | 'down' | 'left' | 'right'> = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   KeyJ: 'attack', Space: 'attack', KeyK: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge',
-  KeyL: 'hop', KeyQ: 'rotL', KeyE: 'rotR', KeyR: 'restart', Enter: 'restart'
+  KeyL: 'hop', KeyQ: 'rotL', KeyE: 'rotR', KeyR: 'restart', Enter: 'restart',
+  // legendary loadout: 1-4 weapons, 5-7 toggle gear, G grants everything (demo key)
+  Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', Digit4: 'w4', Digit5: 'g1', Digit6: 'g2', Digit7: 'g3', KeyG: 'grant'
 }
 
 export class Input {
   held = new Set<string>()
   // press stamp per action (game seconds); -Infinity = consumed / never
-  stamp: Record<Action, number> = { attack: -Infinity, dodge: -Infinity, hop: -Infinity, rotL: -Infinity, rotR: -Infinity, restart: -Infinity }
+  stamp: Record<Action, number> = {
+    attack: -Infinity, dodge: -Infinity, hop: -Infinity, rotL: -Infinity, rotR: -Infinity, restart: -Infinity,
+    w1: -Infinity, w2: -Infinity, w3: -Infinity, w4: -Infinity, g1: -Infinity, g2: -Infinity, g3: -Infinity, grant: -Infinity
+  }
+
   // real-time edge queue for UI-ish actions (camera rotation)
   pending: Action[] = []
   gameTime = 0

@@ -15,10 +15,12 @@ import { scaleModel, type VoxelModel } from './voxel'
 import { Kind, WORLD, type Prop, type World } from './world'
 import type { Feel, FeelSettings } from './feel'
 import type { DamageNumber, DebugPop } from './ctx'
+import * as GFX from './fx/gearFx'
+import type { Legend } from './legend'
 
-// Logical buffer size: ~288x162 (the hero stands ~60 px tall in it), adjusted so an integer
+// Logical buffer size: ~384x216 (wider view; hero keeps his ~60 px model), adjusted so an integer
 // upscale fills the display exactly.
-export const BUF_W = 288, BUF_H = 162
+export const BUF_W = 384, BUF_H = 216
 let W = BUF_W
 let H = BUF_H
 
@@ -45,9 +47,10 @@ export interface Scene {
   banner: { text: string, t: number } | null
   over: boolean
   overT: number
+  legend?: Legend // legendary gear / charge / shrine state (drawn by fx/gearFx.ts)
 }
 
-const DRAW_PROP = 0, DRAW_ACTOR = 1
+const DRAW_PROP = 0, DRAW_ACTOR = 1, DRAW_EXTRA = 2
 
 // STOPGAP until the enemy / environment art pass: the hero is now ~1.9x his old height, so the
 // old props and enemies are resampled up to keep the world in proportion. Set to 1 to see the
@@ -71,7 +74,7 @@ export class Renderer {
   img: ImageData
   waterTile = new Uint8Array(128 * 128)
   dapTile = new Uint8Array(128 * 128)
-  heroBank = heroBank()
+  get heroBank() { return heroBank() } // the active loadout's rig bank
   private heroPrime = -1
   clubModel = big(M.club())
   slimeModel = big(M.slime(0))
@@ -119,7 +122,7 @@ export class Renderer {
     }
   }
 
-  // Pick the integer scale that keeps the buffer closest to 288x162, then size the buffer to fill.
+  // Pick the integer scale that keeps the buffer closest to 384x216, then size the buffer to fill.
   fitDisplay(dw: number, dh: number) {
     const scale = Math.max(1, Math.round(Math.min(dw / BUF_W, dh / BUF_H)))
     this.scale = scale
@@ -161,7 +164,7 @@ export class Renderer {
     const sh = feel.shake()
     const ang = view.angle + sh.roll
     const c = Math.cos(ang), s = Math.sin(ang)
-    const ox = W / 2 + sh.x, oy = H * 0.62 + sh.y
+    const ox = W / 2 + sh.x, oy = H * 0.62 + sh.y + Math.round(sc.legend?.pan ?? 0)
     const toScreen = (x: number, y: number) => {
       const dx = x - view.cx, dy = y - view.cy
       const rx = dx * c + dy * s, ry = -dx * s + dy * c
@@ -172,10 +175,22 @@ export class Renderer {
     this.shadow.fill(0)
     this.layer.fill(0)
     this.ui.fill(TRANSPARENT)
+    // legendary fx hooks draw through this (fx/gearFx.ts)
+    const api: GFX.FxApi = {
+      W, H, idx: this.idx, layer: this.layer, ui: this.ui, toScreen, time: view.time, realTime: view.realTime, cam: ang, bucket, baker: this.baker,
+      blit: (sp, sx, sy) => this.blitSprite(sp, sx, sy, -1, false, H),
+      blitProp: (sp, sx, sy) => this.blit(sp, sx, sy),
+      stampShadow: (m, sx, sy) => this.stampShadow(m, sx, sy)
+    }
+    this.fxApi = api
 
     // ---- gather drawables
-    type D = { kind: number, ry: number, sx: number, sy: number, prop?: Prop, actor?: Actor }
+    type D = { kind: number, ry: number, sx: number, sy: number, prop?: Prop, actor?: Actor, extra?: GFX.Extra }
     const list: D[] = []
+    for (const ex of GFX.extras(sc, api)) {
+      const q = toScreen(ex.x, ex.y)
+      list.push({ kind: DRAW_EXTRA, ry: q.ry + ex.bias, sx: q.x, sy: q.y, extra: ex })
+    }
     const R2 = 330 * 330
     for (const p of sc.world.props) {
       const dx = p.x - view.cx, dy = p.y - view.cy
@@ -197,7 +212,9 @@ export class Renderer {
       return ((Math.floor(t / (Math.PI * 2) * SWAY_FRAMES) % SWAY_FRAMES) + SWAY_FRAMES) % SWAY_FRAMES
     }
     for (const d of list) {
-      if (d.kind === DRAW_PROP) {
+      if (d.kind === DRAW_EXTRA) {
+        d.extra!.shadow?.(d.sx, d.sy)
+      } else if (d.kind === DRAW_PROP) {
         const p = d.prop!
         const e = this.baker.get(`${p.type}${p.variant}`, bucket, 0)
         if (e.shadow) this.stampShadow(e.shadow, d.sx, d.sy)
@@ -219,13 +236,16 @@ export class Renderer {
     // ---- ground pass
     this.groundPass(sc.world, view, ox, oy, c, s)
     this.drawTelegraphs(sc, view, ox, oy, c, s)
+    GFX.ground(sc, api)
 
     // ---- stacks, back to front
     const hero = sc.hero
     const hq = toScreen(hero.x, hero.y)
     this.heroBox = { x0: hq.x - 13, y0: hq.y - 60 - hero.z, x1: hq.x + 13, y1: hq.y + 5 }
     for (const d of list) {
-      if (d.kind === DRAW_PROP) {
+      if (d.kind === DRAW_EXTRA) {
+        d.extra!.draw(d.sx, d.sy)
+      } else if (d.kind === DRAW_PROP) {
         const p = d.prop!
         const key = `${p.type}${p.variant}`
         const e = this.baker.get(key, bucket, swayPh(p))
@@ -251,6 +271,7 @@ export class Renderer {
         drawText(this.idx, W, H, n.text, q.x - tw / 2 + n.dx * k, q.y - n.z - 22 - rise - pop, n.t > 0.5 && Math.floor(n.t * 20) % 2 ? C.grey1 : n.color, C.ink)
       }
     }
+    GFX.overlay(sc, api)
     // ---- impact frame (two-tone) / reduced-flash tint
     if (feel.impactLeft > 0) {
       const id = this.idx, ly = this.layer
@@ -270,9 +291,13 @@ export class Renderer {
     }
 
     this.drawHud(sc, view)
-    this.post(view, ang)
-    if (display) this.present(display, feel.zoom)
+    GFX.hud(sc, api)
+    const cine = GFX.cineFocus(sc, api)
+    this.post(view, ang, cine.k > 0)
+    if (display) this.present(display, feel.zoom, cine)
   }
+
+  private fxApi: GFX.FxApi | null = null
 
   private overlapsHero(sp: Sprite, sx: number, sy: number) {
     const x0 = Math.round(sx - sp.ax), y0 = Math.round(sy - sp.ay)
@@ -552,17 +577,18 @@ export class Renderer {
     const yaw = Math.atan2(-Math.cos(a.facing), Math.sin(a.facing))
     const an = heroAnim(a, sc.hc, sc.s.squash)
     const fr = this.heroBank.at(an.clip, an.tick)
-    return { fr, bucket: bucketOf(yaw - cam), c8: cam8Of(cam), z: (an.z ?? a.z) + fr.lift }
+    return { fr, an, bucket: bucketOf(yaw - cam), c8: cam8Of(cam), z: (an.z ?? a.z) + fr.lift }
   }
 
   // The hero is a rig: pick the held frame for his state, fetch the baked (pose, angle) sprite.
   private drawHero(sc: Scene, a: Actor, sx: number, sy: number, cam: number, view: View) {
     const hc = sc.hc, bank = this.heroBank
-    const { fr, bucket, c8, z } = this.heroFrame(sc, a, cam)
-    if (bucket * 8 + c8 !== this.heroPrime) {
-      this.heroPrime = bucket * 8 + c8
+    const { fr, an, bucket, c8, z } = this.heroFrame(sc, a, cam)
+    if (bank.uid * 1024 + bucket * 8 + c8 !== this.heroPrime) {
+      this.heroPrime = bank.uid * 1024 + bucket * 8 + c8
       bank.prime(bucket, c8)
     }
+    const look = GFX.heroLook(sc, view.realTime)
     const sp = bank.sprite(fr, bucket, c8, sc.s.smear)
     const y = sy - z
     const clipY = a.state === 'fall' ? Math.round(sy) + 1 : H
@@ -577,19 +603,26 @@ export class Renderer {
         this.blitSprite(sp, sx - ex * g * 9, y - ey * g * 9, g === 2 ? C.blue : C.sky, true, clipY)
       }
     }
-    const flash = a.flashT > 0 ? C.white : a.tintT > 0 ? C.salmon : -1
-    const blink = hc.iframes > 0 && a.state !== 'roll' && Math.floor(view.realTime * 20) % 2 === 0
-    this.blitSprite(sp, sx, y, flash, blink, clipY)
+    const flash = a.flashT > 0 ? C.white : a.tintT > 0 ? C.salmon : look.fill
+    const blink = hc.iframes > 0 && a.state !== 'roll' && a.state !== 'claim' && a.state !== 'release' && Math.floor(view.realTime * 20) % 2 === 0
+    if (look.equipFrom >= 0) {
+      // gear assembling bottom-to-top: the new loadout below the scan line, the old one above it
+      const cut = Math.round(y - look.cut * 66)
+      const old = heroBank(look.equipFrom)
+      this.blitSprite(old.sprite(old.at(an.clip, an.tick), bucket, c8, sc.s.smear), sx, y, flash, blink, Math.min(clipY, cut))
+      this.blitSprite(sp, sx, y, flash, blink, clipY, look.outline, cut)
+    } else this.blitSprite(sp, sx, y, flash, blink, clipY, look.outline)
+    if (this.fxApi) GFX.heroFx(sc, this.fxApi, { bank, fr, bucket, sx, sy: y })
   }
 
   // Actor-layer sprite blit: optional flat fill (hit flash / afterimage), i-frame dither, and a
   // clip line (sinking into water).
-  private blitSprite(sp: Sprite, sx: number, sy: number, fill: number, dither: boolean, clipY: number) {
+  private blitSprite(sp: Sprite, sx: number, sy: number, fill: number, dither: boolean, clipY: number, outlineColor = -1, clipTop = 0) {
     const x0 = Math.round(sx - sp.ax), y0 = Math.round(sy - sp.ay)
     const id = this.idx, ly = this.layer
     for (let y = 0; y < sp.h; y++) {
       const Y = y0 + y
-      if (Y < 0 || Y >= H || Y >= clipY) continue
+      if (Y < 0 || Y >= H || Y >= clipY || Y < clipTop) continue
       for (let x = 0; x < sp.w; x++) {
         const v = sp.px[y * sp.w + x]!
         if (v === TRANSPARENT) continue
@@ -597,7 +630,15 @@ export class Renderer {
         if (X < 0 || X >= W) continue
         if (dither && ((X + Y) & 1)) continue
         const i = Y * W + X
-        id[i] = fill >= 0 && v !== OUTLINE ? fill : v
+        if (v !== OUTLINE) id[i] = fill >= 0 ? fill : v
+        else if (outlineColor < 0) id[i] = v
+        else {
+          // glow only the silhouette edge (ink eyes and inner lines stay ink)
+          const p = sp.px, k = y * sp.w + x
+          const edge = x === 0 || y === 0 || x === sp.w - 1 || y === sp.h - 1
+            || p[k - 1] === TRANSPARENT || p[k + 1] === TRANSPARENT || p[k - sp.w] === TRANSPARENT || p[k + sp.w] === TRANSPARENT
+          id[i] = edge ? outlineColor : v
+        }
         ly[i] = 2
       }
     }
@@ -733,8 +774,21 @@ export class Renderer {
   // quantised to 3 dithered levels so they stay pixel-crisp. They follow the world as the
   // camera turns (band phase is driven by camera position + angle) and breathe slowly.
   private shaftU = new Float32Array(0)
-  private post(view: View, cam: number) {
+  // while the camera is pushed in, the HUD is composited separately so it stays at 1:1
+  private uiLow: HTMLCanvasElement | null = null
+  private uiImg: ImageData | null = null
+  private post(view: View, cam: number, split = false) {
     const id = this.idx, u = this.ui, out = this.rgba, g = this.graded, vg = this.vig
+    let uo: Uint8ClampedArray | null = null
+    if (split) {
+      if (!this.uiLow) this.uiLow = document.createElement('canvas')
+      if (!this.uiImg || this.uiImg.width !== W || this.uiImg.height !== H) {
+        this.uiLow.width = W
+        this.uiLow.height = H
+        this.uiImg = this.uiLow.getContext('2d')!.createImageData(W, H)
+      }
+      uo = this.uiImg.data
+    }
     const L = W + H
     if (this.shaftU.length !== L) this.shaftU = new Float32Array(L)
     const su = this.shaftU
@@ -746,7 +800,15 @@ export class Renderer {
     }
     for (let i = 0, o = 0; i < id.length; i++, o += 4) {
       const ui = u[i]!
-      if (ui !== TRANSPARENT) {
+      if (uo) {
+        if (ui !== TRANSPARENT) {
+          uo[o] = g[ui * 3]!
+          uo[o + 1] = g[ui * 3 + 1]!
+          uo[o + 2] = g[ui * 3 + 2]!
+          uo[o + 3] = 255
+        } else uo[o + 3] = 0
+      }
+      if (ui !== TRANSPARENT && !uo) {
         out[o] = g[ui * 3]!
         out[o + 1] = g[ui * 3 + 1]!
         out[o + 2] = g[ui * 3 + 2]!
@@ -767,9 +829,10 @@ export class Renderer {
     }
     this.img.data.set(out)
     this.lowCtx.putImageData(this.img, 0, 0)
+    if (uo) this.uiLow!.getContext('2d')!.putImageData(this.uiImg!, 0, 0)
   }
 
-  private present(display: HTMLCanvasElement, zoom: number) {
+  private present(display: HTMLCanvasElement, zoom: number, cine: { k: number, x: number, y: number } = { k: 0, x: 0, y: 0 }) {
     const ctx = display.getContext('2d')!
     const dw = display.width, dh = display.height
     const scale = this.scale
@@ -780,6 +843,15 @@ export class Renderer {
     ctx.fillRect(0, 0, dw, dh)
     const zp = zoom > 0 ? Math.round(zoom * zoom * 7) : 0
     const zy = Math.round(zp * H / W)
+    if (cine.k > 0) {
+      // cinematic push-in on a focus point; at k = 1 one art pixel is exactly (scale + 1) device px
+      const f = 1 + cine.k / scale
+      const cw = W / f - zp * 2, chh = H / f - zy * 2
+      const cx = Math.max(0, Math.min(W - cw, Math.round(cine.x - cw / 2))), cy = Math.max(0, Math.min(H - chh, Math.round(cine.y - chh / 2)))
+      ctx.drawImage(this.low, cx, cy, cw, chh, x, y, ow, oh)
+      if (this.uiLow) ctx.drawImage(this.uiLow, 0, 0, W, H, x, y, ow, oh)
+      return
+    }
     ctx.drawImage(this.low, zp, zy, W - zp * 2, H - zy * 2, x, y, ow, oh)
   }
 }
