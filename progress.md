@@ -165,3 +165,40 @@ Still weak
 - Mooncove: mushrooms do not glow; the stones are small and dark on dark water.
 - Deepwood / river: west banks sit under canopy; shallows vs deep reads by colour only; no sound.
 - Engine: the minimap takes a sixth of the view; enemies do not path around the mask (they slide); the hop-length change alters hop feel everywhere; older scenarios (`anim`, `weapons`, `claim`, `showcase`, `gauntlet`, `edge`, `roll`, `basic`) were only mechanically patched, not rerun.
+
+## Engine pass for the region polish (2026-12-03)
+Hooks and props the six region polishers asked for, then wired into their files. Reference for all of it: `app/game/regions/README.md`. Captures: `verification/world/engine/e08_*` (full tour, close-ups, `enginecheck` outputs).
+
+Built
+- **Light pools** `c.light(x, y, { color, radius, intensity, ry, pulse, hz, flicker })`: additive RGB in the post pass, quantised to three world-anchored Bayer steps (so it stays pixel-crisp and does not swim when the camera moves). Actors and effects (layer 2) are never tinted and the two-tone impact frame drops the pools, so fights keep their colours. Pulse is a slow sine (hz capped at 1), flicker is smooth value noise at about 1.6 turns a second; reduce-flashing switches flicker off and halves the pulse. Placed: Gloamhollow moon pool (sky), Owl's Hush (sky + a pale heart), Mooncove caps (five small cyan pools), Cold Hearth (amber, wavering), Grand Ring (faint yellow), the Waking Glade fire pit (amber).
+- **Fireflies** take `colors` (per firefly), `size`, `height`, `spread`. Gloamhollow strings ground-hugging size-2 drifts every 16 px between the Owl's Hush hint points.
+- **Props** (`props/dressing.ts`, materials at `EM` 214+): `reed` (3), `lily` (3, flat), `hedge` (4 run directions, `hedgeVariant`), `pillar` (2 standing stones + a broken squared pillar), `column`, `rubble` (2), `firepit`, `bedroll` (flat), `flowerW` (2). `PROP_INFO` now carries `tall` (x-ray) and `flat`; the renderer's hard-coded tall list is gone.
+- **Stepping stones**: same 14x14 footprint and positions; dark flanks, pale flat top, one moss pad, plus a ring of broken water painted into the depth map round every stone (looks only: `kind` untouched, so hop distances and the Thorn Eyot route are identical).
+- **Water**: shallows are sky with cyan streaks that ride the ripple tile, thick at the bank and thinning toward the drop-off (no Bayer screen-door); a foam lip on the shallow side of the drop-off and a navy shelf on the deep side (`DEPTH_LIP` / `DEPTH_SHELF` codes in the depth map, only where a real channel exists); the core goes navy sooner. Canopy shadow on water is a half-tone single step and is skipped where the west-bank lip already shades it, so shaded shallows no longer read as deep. Puddle rims: some wadeable pixels still show wet ground (`DEPTH_WET`) and the ground beside them is damp, both through a clumpy grain. The walk mask is unchanged.
+- **Ambient air** `RegionDef.ambient`: petals (Palewood), moths (Owl's Hush), pollen (Larksward). Stateless like the motes, capped at 48 per kind, drawn only over the region's own ground.
+- **`c.paintSoft` / `c.noise` / `c.grain`**: noise-warped ellipse with a grain-dithered rim. Larksward's grass blotches use it.
+- **Minimap** 64x56 -> 48x42 and **M** hides it (compass and kill count stay). **Capring hedge**: Deepwood trunks reserved 70 px off its far side so no crown roofs it.
+
+Region wiring notes
+- Capring's hedge keeps the same posts (14 px apart, r 8) and the same one-post gap; only the prop changed.
+- The Cold Hearth ring is `pillar` (r 6, was `rockB` r 14); wall posts are broken pillars, wall gaps spill `rubble`, five fallen columns sit in the courts.
+- Reedmere beds are one reed to two tufts with no stacking. First try (every member a reed) turned the marsh into a brown wall that hid the pools; reeds also x-ray now.
+- Where a region was only added to, the new props pass `variant` + `phase` so they take no dice and the tuned layout stays put (Waking Glade burns the six dice its old stone ring threw). Elderstone's and Reedmere's scatter did reshuffle.
+
+Critique rounds
+- R1 (e01-e04): shallows at a 50 % Bayer checker were the old screen-door again -> ripple streaks. The foam lip drew a line down the middle of the Reedmere ford where there is no channel -> only where the deep is over 4 px wide. Stone tops at pure white read as eggs on the banks -> grey1/cream. Reed beds a solid orange-brown carpet -> darker heads, fewer of them, 1:2 with tufts. Fire pit buried under a flower clump and hidden by its own tall stones -> reserve, lower stones, paler ash. Bedroll under a stump -> moved south of the fire.
+- R2 (e05-e08): hedge half under two Deepwood oaks 55 px behind it -> wider reserve. Hedge top a flat lime slab -> leaf-toned top. Ember flicker stepped 10 % per 50 ms -> slowed (6 %). Columns placed (none were), firefly trail thickened.
+
+Verified
+- `world`: all checks passed (five crossings without a hop, Thorn Eyot route, Owl's Hush gap, Cold Hearth), console empty. `feel`, `hop`, `combat`, `gearplay`, `charge` run clean. New `enginecheck` scenario: lights present, embers waver but never step more than 8 % in 50 ms, reduce-flashing steadies them, M toggles the map.
+- `nuxt typecheck` and `eslint .` clean.
+- Perf headless, same machine, before -> after: busy Gloamhollow + 6 enemies 3.61 -> 3.71 ms/frame (run-to-run noise is about 0.1), Gloamhollow idle 2.21 -> 2.35, glade 1.59 -> 1.63. World gen 453 -> 431 ms (7.9k -> 7.3k props).
+
+Still weak
+- Light pools tint props but not actors, so a hero standing in the moon pool is a touch cut-out; a one-step rim tint on actors would fix it.
+- Petals and pollen are single pixels: fine in motion, invisible in a still. Moths have no home (they wander the whole lawn).
+- The foam lip and shelf are constant-width lines; on the long straight reaches they read a little drawn-on.
+- Hedge segments are baked for four directions only; a curved hedge (Owl's Hush south arc is still bushes) would need eight.
+- `column` only lies east-west and its collision is one r 7 circle, so its ends can be walked through.
+- Larksward's base turf still has the Bayer yellow stipple (ground painter, not the blotches).
+- The clearing behind the Capring hedge makes the Mooncove gap easier to spot than before.
