@@ -22,8 +22,8 @@ export const gloamhollow: RegionDef = {
   },
   propShade: 1,
   props: [
-    { mode: 'clump', clumpsPer100k: 7.5, perClump: [5, 9], radius: 44, mix: { pine: 0.85, oak: 0.15 }, minSep: 95, treeSep: 18, shade: 2, understory: { fern: 5, shroom: 2, bush: 1 }, keepClearOf: [opening] },
-    { mode: 'scatter', prop: 'pine', per10k: 0.25, minSep: 40, shade: 1, keepClearOf: [opening] },
+    { mode: 'clump', clumpsPer100k: 7.5, perClump: [5, 9], radius: 44, mix: { pine: 0.85, oak: 0.15 }, minSep: 95, treeSep: 18, shade: 1, understory: { fern: 5, shroom: 2, bush: 1 }, keepClearOf: [opening] },
+    { mode: 'scatter', prop: 'pine', per10k: 0.25, minSep: 40, shade: 2, keepClearOf: [opening] },
     { mode: 'scatter', prop: 'fern', per10k: 2.2, minSep: 7 },
     { mode: 'scatter', prop: 'shroom', per10k: 0.8, minSep: 8 },
     { mode: 'scatter', prop: 'log', per10k: 0.18, minSep: 30 },

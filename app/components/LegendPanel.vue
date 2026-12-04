@@ -106,7 +106,7 @@ function pick(it: GearSnapshot['items'][number]) {
             />
           </span>
           <span class="block text-[11px] leading-tight text-muted">
-            {{ it.claimed ? title(it.ability) : 'Waiting at a shrine in the clearing' }}
+            {{ it.claimed ? title(it.ability) : 'Waiting at a shrine somewhere in the wood' }}
           </span>
         </span>
         <UKbd

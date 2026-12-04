@@ -129,3 +129,39 @@ Still weak
 - No mini-boss. Enemy facing snaps (no turn frames). The wolf's death reads a little like a pelt from above.
 - The south-west rim is a solid wall of canopy when the hero stands right at the arena edge.
 - (Merge) The old generators in `models.ts` (oak/pine/birch/bush/rock/log/mushrooms/slime/goblin/club/wolf) were deleted; only `steppingStone` and `grassTuft` remain.
+
+## Open world: the Runnel Wood (2026-12-03)
+Spec: `docs/world_layout.md` + `docs/world_layout.json`. Per-region work: `app/game/regions/README.md`. Teleport: the "Teleport to…" menu or `window.teleport(id)` (region id, legendary id, crossing id, `'start'`, `'x,y'`).
+
+Decisions
+- **World is 2048x1792 from the JSON** (`layout.ts`). `WORLD` / `CX` / `CY` / `ARENA_R` are gone; `WORLD_W` / `WORLD_H` / `START` replace them.
+- **Generation is cheap because most of it is skipped**: region noise, path distance and river distance live on an 8 px grid; a cell with no region, path or river near it is filled as Deepwood with one hash per pixel. Path distance is taken per pixel only in cells near a path (a thin line is lost between grid nodes). 0.36 s total (ground 0.34, props 0.02), 3.9k props, 1.8k solids.
+- **Walk mask = ground kind.** Deepwood is `Kind.Floor` (blocked); `collide` projects to the nearest open point, so walls slide. Hidden connectors are walkable but painted as Deepwood floor, and the cell grid treats them as wood so trees close over them.
+- **River** (`river.ts`): Hermite centre line, cosine widths, the old wobble faded out within about 60 px of every crossing, stone and the pool so authored gaps hold. `Kind.Water` is the deep channel only; `Kind.Shallow` is wadeable (70 %, splash rings). `isWater` means deep everywhere.
+- **Dunk**: hp is stored in half hearts (10); a hit costs 2, a dunk 1 and never the last. 0.36 s sink, back on the last dry footing (ground, bank, deck, stone) facing the water, 0.3 s dithered fade-in, 0.85 s i-frames.
+- **Hop changes (for the stone puzzle)**: with no input the hop bleeds its drift, so letting go drops you short; a landing within 5 px of a stone catches it. All stones are 1 px wider than drawn. Thorn Eyot is two standing hops and one running hop.
+- **Bridges are sprite stacks** (`props/bridges.ts`): flat props drawn under every actor; standing on `Kind.Bridge` lifts the actor by the deck height. The plank bridge has rail strips (`Kind.Rail`, blocked) so you cannot walk off its sides; the log has none.
+- **Deepwood trunks stand 18 px back** from walkable ground (`minDepth`), or trails and banks are roofed by canopy. Small hidden places also `reserve()` the ground south of them: a 98 px pine south of an 84 px lawn covers all of it from the default camera. Owl's Hush is pines round the north, a hedge across the south.
+- **Regions** are one file each behind `RegionDef`; the engine iterates `regions/index.ts`. Geometry stays in the JSON.
+- **Enemies**: `spawner.ts` keeps a per-region population for the region the hero is in (cap, respawn timer, one kind per group, spawn 215-340 px away, drop at 500 px). Residents notice at 170 px and give up 320 px from home. Enemies never enter the deep channel; they detour to a crossing within 230 px, else hold the bank. `game.spawnPack(types)` replaces `spawnWave` for tests.
+- **Cold Hearth**: four goblins stand in the ring from 430 px out; stepping inside 95 px (or hitting one) wakes them, a wolf joins at 2 s, the shrine is sealed until they are dead; walking 640 px away resets it.
+- **HUD** (`hud.ts`): compass rose, region toast (cyan with "A HIDDEN PLACE" the first time for hidden regions), 64x56 minimap (unvisited regions hatched, hidden ones invisible until found), kill counter. Chevrons only for discovered shrines within 520 px.
+
+Critique rounds (captures in `verification/world/r2_*`)
+- R0: paths drew as dashes (bilinear distance) -> per-pixel near paths. Canopy roofed every trail and both bridges -> 18 px setback. Owl's Hush lawn invisible under its own ring -> hedge on the south arc, no Deepwood trunks south of it. Larksward was a yellow/green checker -> yellow stipple at 10 / 25 %. Shallows were a uniform cyan screen-door -> cyan only at the rim.
+- R1: Gloamhollow's shade-2 pines were black cut-outs -> clumps at shade 1. Mooncove's bank was under canopy -> trunks kept off its south side, floor a step lighter.
+
+Verified: `nuxt typecheck` and `eslint .` clean. `feel`, `hop`, `combat`, `enemies`, `gearplay`, `charge` pass on the new map. New `world` scenario: 42 checks (every region and shrine teleport, all five crossings walked without a hop, dunk = half a heart and never lethal, Deepwood blocks, both hidden shrines reached through their gaps on foot, guard encounter, residents, no enemy in deep water). Perf headless at 352x197: 1.5 ms/frame in the glade, 2.3-2.7 on Deepwood trails and at the bridge, 3.6 in Gloamhollow with six enemies.
+
+Still weak
+- Waking Glade: fine but plain; nothing says "home" beyond the Wakestone.
+- Palewood: stands are dense enough to hide the hero; no petals in the air, Crown Knoll's flower ring is hard to see.
+- Gloamhollow: still the hardest place to read a fight; the Lantern Pine opening is not visibly moonlit; firefly trail is faint.
+- Elderstone: flagstone patches are rectangles of brick; wall lines do not read as walls yet; the Hearth ring looks like more boulders.
+- Larksward: flat and empty; the Hare Oak needs a rise or a ring of bare ground to be a landmark.
+- Capring: the Grand Ring is crowded by scattered mushrooms; loam patches read as dirt spills; hedge is not distinct from Deepwood bushes.
+- Reedmere: reeds are grass tufts, not reeds; mud and puddle edges are blobby; the water dominates.
+- Owl's Hush: the south hedge is a compromise; no moonlight; tiny.
+- Mooncove: mushrooms do not glow; the stones are small and dark on dark water.
+- Deepwood / river: west banks sit under canopy; shallows vs deep reads by colour only; no sound.
+- Engine: the minimap takes a sixth of the view; enemies do not path around the mask (they slide); the hop-length change alters hop feel everywhere; older scenarios (`anim`, `weapons`, `claim`, `showcase`, `gauntlet`, `edge`, `roll`, `basic`) were only mechanically patched, not rerun.
