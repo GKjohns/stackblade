@@ -128,4 +128,4 @@ Still weak
 - Goblin and wolf are as big as the hero at this zoom; six enemies crowd the 288x162 view.
 - No mini-boss. Enemy facing snaps (no turn frames). The wolf's death reads a little like a pelt from above.
 - The south-west rim is a solid wall of canopy when the hero stands right at the arena edge.
-- The old generators in `models.ts` (oak/pine/birch/bush/rock/log/mushrooms/slime/goblin/club/wolf) are now unused.
+- (Merge) The old generators in `models.ts` (oak/pine/birch/bush/rock/log/mushrooms/slime/goblin/club/wolf) were deleted; only `steppingStone` and `grassTuft` remain.
