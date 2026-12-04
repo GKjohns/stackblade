@@ -45,7 +45,7 @@ export const gloamhollow: RegionDef = {
     for (let k = 0; k < 16; k++) {
       const a = k / 16 * Math.PI * 2 + c.rng() * 0.2, rr = 60 + c.rng() * 8
       const x = lantern.x + Math.cos(a) * rr * 1.1, y = lantern.y + 6 + Math.sin(a) * rr * 0.8
-      c.place(k % 3 === 0 ? 'shroom' : 'flower', x, y, 2, { shade: 0, on: ['grass', 'floor'] }, { variant: k % 2 })
+      c.place(k % 3 === 0 ? 'shroom' : 'flowerW', x, y, 2, { shade: 0, on: ['grass', 'floor'] }, { variant: k % 2 })
     }
     for (let k = 0; k < 6; k++) {
       const a = k / 6 * Math.PI * 2 + 0.4
@@ -55,6 +55,8 @@ export const gloamhollow: RegionDef = {
     c.add('pine', lantern.x, lantern.y - 14, { variant: 0, shade: 0 })
     c.firefly(lantern.x, lantern.y - 14, 8, C.yellow)
     c.firefly(lantern.x, lantern.y + 10, 6, C.cyan)
+    // the moon pool itself: cool light lying on the opening, breathing very slowly
+    c.light(lantern.x, lantern.y + 6, { color: C.sky, radius: 100, ry: 74, intensity: 0.5, pulse: 0.15, hz: 0.1 })
     c.reserve(lantern.x, lantern.y, 66, true)
     // a drift of fireflies leads off the Ridge Path toward the gap in the pine ring: the hint
     // points plus fill-ins between them so it reads as one trail
@@ -63,7 +65,14 @@ export const gloamhollow: RegionDef = {
       const [x, y] = pts[k]!
       c.firefly(x, y, 7, C.yellow)
       const n = pts[k + 1]
-      if (n) c.firefly((x + n[0]) / 2, (y + n[1]) / 2 - 4, 4, C.cyan)
+      if (!n) continue
+      c.firefly((x + n[0]) / 2, (y + n[1]) / 2 - 4, 4, C.cyan)
+      // low, bright ones strung along the ground between the drifts, so the line is the trail
+      const len = Math.hypot(n[0] - x, n[1] - y), steps = Math.max(2, Math.round(len / 16))
+      for (let j = 0; j < steps; j++) {
+        const f = (j + 0.5) / steps
+        c.firefly(x + (n[0] - x) * f, y + (n[1] - y) * f, 2, C.yellow, { size: 2, height: [2, 8], spread: [9, 7], colors: [C.yellow, C.cyan] })
+      }
     }
   }
 }

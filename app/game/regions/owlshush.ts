@@ -27,9 +27,10 @@ export const owlshush: RegionDef = {
     // seen from the default camera (a 98 px pine south of an 84 px lawn would cover all of it)
     { mode: 'rimRing', prop: 'pine', spacing: 17, offset: 12, shade: 1, arc: [Math.PI * 0.9, Math.PI * 2.1], gapAt: [[mouth[0], mouth[1], 16]] },
     { mode: 'rimRing', prop: 'bush', spacing: 13, offset: 4, shade: 1, arc: [Math.PI * 0.1, Math.PI * 0.9] },
-    { mode: 'clump', clumpsPer100k: 90, perClump: [4, 7], radius: 10, mix: { flower: 0.7, tuft: 0.3 }, minSep: 0, keepClearOf: [[shape.cx, shape.cy, 20], [mouth[0], mouth[1], 14]] }
+    { mode: 'clump', clumpsPer100k: 90, perClump: [4, 7], radius: 10, mix: { flowerW: 0.7, tuft: 0.3 }, minSep: 0, keepClearOf: [[shape.cx, shape.cy, 20], [mouth[0], mouth[1], 14]] }
   ],
   enemies: { maxAlive: 0, respawnS: 0, groupSize: [0, 0], table: {} },
+  ambient: [{ kind: 'moth', count: 46, colors: [C.white, C.grey1, C.cream] }],
   decorate(c) {
     // a bush half across the opening so the gap does not read as a door
     const a = gap.points[1]!
@@ -47,12 +48,15 @@ export const owlshush: RegionDef = {
     // a loose ring of white flowers round the shrine, and a few standing stones inside the wall
     for (let k = 0; k < 16; k++) {
       const a = k / 16 * Math.PI * 2
-      c.add('flower', shape.cx + Math.cos(a) * 26, shape.cy + Math.sin(a) * 22, { variant: 1 })
+      c.add('flowerW', shape.cx + Math.cos(a) * 26, shape.cy + Math.sin(a) * 22, { variant: k % 2 })
     }
     for (let k = 0; k < 5; k++) {
       const a = Math.PI * (0.2 + k * 0.15)
       c.place('rock', shape.cx + Math.cos(a) * (shape.rx - 8), shape.cy + Math.sin(a) * (shape.ry - 6), 6, { shade: 1 } as never)
     }
+    // moonlight pooled on the lawn
+    c.light(shape.cx, shape.cy, { color: C.sky, radius: shape.rx + 6, ry: shape.ry + 4, intensity: 0.45, pulse: 0.12, hz: 0.08 })
+    c.light(shape.cx, shape.cy, { color: C.grey1, radius: 30, ry: 24, intensity: 0.22 })
     c.firefly(shape.cx, shape.cy, 14, C.cyan)
     c.firefly(shape.cx - 30, shape.cy + 10, 5)
     c.firefly(shape.cx + 32, shape.cy - 8, 5)

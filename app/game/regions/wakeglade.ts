@@ -72,7 +72,7 @@ export const wakeglade: RegionDef = {
       const a = k / 10 * Math.PI * 2
       c.place('flower', 440 + Math.cos(a) * 30, 965 + Math.sin(a) * 21, 0, undefined, { variant: k % 2 })
     }
-    // the campsite: ash patch, three stump seats, a fallen log, a bedroll-sized bush behind
+    // the campsite: fire pit on an ash patch, three stump seats, a fallen log, his bedroll
     const [cx, cy] = CAMP
     c.paint(cx, cy, 34, 24, (x, y, d) => {
       if (c.pathDist(x, y) <= 1) return -1
@@ -81,15 +81,18 @@ export const wakeglade: RegionDef = {
       if (d < 0.4) return C.brown
       return hash2(x, y, 3) < 0.4 ? C.tan : C.brownL
     })
-    for (let k = 0; k < 6; k++) {
-      const a = k / 6 * Math.PI * 2 + 0.4
-      c.add('rock', cx + Math.cos(a) * 13, cy + Math.sin(a) * 9, { variant: k % 3, r: 0 })
-    }
+    // the fire pit (its ring of stones is part of the decal) with a last warmth in the ash
+    c.add('firepit', cx, cy, { variant: 0, phase: 0 })
+    c.light(cx, cy, { color: C.amber, radius: 30, intensity: 0.4, pulse: 0.15, hz: 0.3, flicker: 0.3 })
+    for (let k = 0; k < 6; k++) c.rng() // six dice the old stone ring threw: the rest of the glade keeps its layout
     for (const [a, v] of [[0.2, 0], [2.3, 1], [4.1, 0]] as [number, number][]) {
       c.add('stump', cx + Math.cos(a) * 26, cy + Math.sin(a) * 18, { variant: v })
     }
     c.add('log', cx + 6, cy - 30, {})
-    c.add('bush', cx - 28, cy - 22, { variant: 1 })
+    c.add('bedroll', cx - 4, cy + 29, { variant: 0 })
     c.reserve(cx, cy, 40, true)
+    // nothing grows through the fire pit or the bedroll (they are ground decals)
+    c.reserve(cx, cy, 15, false)
+    c.reserve(cx - 4, cy + 29, 13, false)
   }
 }

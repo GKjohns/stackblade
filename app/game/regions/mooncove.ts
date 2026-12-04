@@ -35,6 +35,10 @@ export const mooncove: RegionDef = {
     c.paint(eyotShore[0] + 10, eyotShore[1], 26, 12, (x, y, d, cur) => d > 0.8 ? -1 : (x + y) & 1 ? C.greenL : C.cyan === cur ? -1 : C.green)
     for (const [dx, dy, v] of [[-52, -14, 1], [-44, -17, 1], [-62, 4, 1], [-30, -20, 1], [-20, 14, 1], [-8, -16, 1], [-24, 6, 1]] as const) c.add('shroom', s1.x + dx, s1.y + dy, { variant: v, shade: 0 })
     for (const [dx, dy] of [[-44, -22], [-14, -20], [-58, 0]] as const) c.firefly(s1.x + dx, s1.y + dy, 3, C.cyan)
+    // the caps glow: small cyan pools under each crescent, out of step with one another
+    for (const [dx, dy, r] of [[-48, -15, 20], [-27, -18, 15], [-61, 4, 15], [-22, 10, 19], [-8, -15, 15]] as const) {
+      c.light(s1.x + dx, s1.y + dy, { color: C.cyan, radius: r, intensity: 0.55, pulse: 0.3, hz: 0.22 })
+    }
     c.firefly(s1.x - 20, s1.y + 4, 2, C.white)
     if (c.shape) {
       // keep the Deepwood's trunks off the south side, or their height covers the whole strip

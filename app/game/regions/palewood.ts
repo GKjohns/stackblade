@@ -21,26 +21,27 @@ export const palewood: RegionDef = {
   propShade: 0,
   props: [
     // small stands of 3-5 trunks, far apart: wide light aisles, hero and enemies stay visible
-    { mode: 'clump', clumpsPer100k: 4.2, perClump: [3, 5], radius: 26, mix: { birch: 0.97, oak: 0.03 }, minSep: 100, treeSep: 17, understory: { fern: 1, tuft: 4, flower: 4 }, keepClearOf: [[knoll.x, knoll.y, 70]] },
+    { mode: 'clump', clumpsPer100k: 4.2, perClump: [3, 5], radius: 26, mix: { birch: 0.97, oak: 0.03 }, minSep: 100, treeSep: 17, understory: { fern: 1, tuft: 4, flowerW: 3, flower: 1 }, keepClearOf: [[knoll.x, knoll.y, 70]] },
     { mode: 'scatter', prop: 'birch', per10k: 0.1, minSep: 70, keepClearOf: [[knoll.x, knoll.y, 70]] },
     { mode: 'scatter', prop: 'stump', per10k: 0.1, minSep: 30 },
     { mode: 'scatter', prop: 'rock', per10k: 0.08, minSep: 30 },
     // flower drifts: big loose beds of white and yellow, with tufts between
-    { mode: 'clump', clumpsPer100k: 16, perClump: [9, 15], radius: 20, mix: { flower: 0.8, tuft: 0.2 }, minSep: 0 },
+    { mode: 'clump', clumpsPer100k: 16, perClump: [9, 15], radius: 20, mix: { flowerW: 0.55, flower: 0.25, tuft: 0.2 }, minSep: 0 },
     { mode: 'sunPoolBeds', prop: 'flower', bedsPerPool: 2, perBed: 8 }
   ],
   enemies: { maxAlive: 3, respawnS: 18, groupSize: [1, 2], table: { slime: 0.7, goblin: 0.3 } },
+  ambient: [{ kind: 'petal', count: 30, colors: [C.white, C.cream, C.white, C.salmon] }],
   decorate(c) {
     // Crown Knoll: the Stagcrown shrine in a sun pool, ringed with flowers. Inner ring r=30 (spec),
     // an outer ring of drifts and a scatter of petals so the hill reads as a destination
     for (let k = 0; k < 14; k++) {
       const a = k / 14 * Math.PI * 2
-      c.add('flower', knoll.x + Math.cos(a) * 30, knoll.y + Math.sin(a) * 30, { variant: k % 2 })
+      c.add('flowerW', knoll.x + Math.cos(a) * 30, knoll.y + Math.sin(a) * 30, { variant: 0 })
     }
     for (let k = 0; k < 26; k++) {
       const a = k / 26 * Math.PI * 2 + 0.12, r = 40 + (k % 3) * 4
       const x = knoll.x + Math.cos(a) * r, y = knoll.y + Math.sin(a) * r * 0.85
-      if (c.pathDist(x, y) > 12) c.add('flower', x, y, { variant: (k + 1) % 2 })
+      if (c.pathDist(x, y) > 12) c.add(k % 2 ? 'flowerW' : 'flower', x, y, { variant: k % 2 ? 1 : 0 })
     }
     for (let k = 0; k < 10; k++) {
       const a = k / 10 * Math.PI * 2 + 0.3
@@ -56,7 +57,7 @@ export const palewood: RegionDef = {
       const px = trail[i]![0] + (trail[i + 1]![0] - trail[i]![0]) * f, py = trail[i]![1] + (trail[i + 1]![1] - trail[i]![1]) * f
       const a = c.rng() * 6.28, r = 16 + c.rng() * 18
       const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r
-      if (c.inside(x, y) && c.pathDist(x, y) > 10) c.place(c.rng() < 0.75 ? 'flower' : 'tuft', x, y, 0)
+      if (c.inside(x, y) && c.pathDist(x, y) > 10) c.place(c.rng() < 0.75 ? 'flowerW' : 'tuft', x, y, 0)
     }
     // Three Sisters: three birches in a tight triangle beside the trail, still in dark wood
     const s = landmark('three_sisters')

@@ -93,12 +93,12 @@ function wall(c: PlaceCtx, ax: number, ay: number, bx: number, by: number, o: { 
     const x = ax + (bx - ax) * t + (c.rng() - 0.5) * 2, y = ay + (by - ay) * t + (c.rng() - 0.5) * 2
     if (o.gaps?.some(g => Math.abs(k - g) < 0.6 || (k - g > 0 && k - g < 1.6 && g % 1 !== 0))) {
       // fallen: a flat slab and a tuft where the course broke
-      if (c.rng() < 0.7) c.add('stone', x + (c.rng() - 0.5) * 6, y + (c.rng() - 0.5) * 6, { variant: k % 2 })
+      if (c.rng() < 0.7) c.add('rubble', x + (c.rng() - 0.5) * 6, y + (c.rng() - 0.5) * 6, { variant: k % 2 })
       c.place('tuft', x + 3, y + 4, 0, undefined, { variant: k % 4 })
       continue
     }
     const post = (k === 0 && (o.posts === true || o.posts === 'a')) || (k === n && (o.posts === true || o.posts === 'b'))
-    if (post) c.place('rockB', x, y, 0, undefined, { variant: k % 2 })
+    if (post) c.place('pillar', x, y, 0, undefined, { variant: 2 })
     else c.place('rock', x, y, 0, undefined, { variant: Math.floor(c.rng() * 3) })
     // the odd fern or bush grown into the course
     if (c.rng() < 0.22) c.place('fern', x - dy * 9 * (c.rng() < 0.5 ? 1 : -1), y + dx * 9, 0, undefined, { variant: k % 3 })
@@ -106,9 +106,9 @@ function wall(c: PlaceCtx, ax: number, ay: number, bx: number, by: number, o: { 
   }
 }
 
-// A leaning standing stone with a skirt of grass and a flat slab at its foot.
+// A standing stone with a skirt of grass and a flat slab at its foot.
 function standing(c: PlaceCtx, x: number, y: number, v: number) {
-  if (!c.place('rockB', x, y, 6, undefined, { variant: v })) return
+  if (!c.place('pillar', x, y, 6, undefined, { variant: v })) return
   c.add('stone', x + 6, y + 15, { variant: v })
   for (let k = 0; k < 3; k++) c.place('tuft', x + (c.rng() - 0.5) * 34, y + 8 + c.rng() * 12, 0, undefined, { variant: k })
   if (c.rng() < 0.7) c.place('fern', x - 15, y + 9, 0, undefined, { variant: v })
@@ -188,10 +188,12 @@ export const elderstone: RegionDef = {
     for (let k = 0; k < 8; k++) {
       if (k === 4) continue
       const a = k / 8 * Math.PI * 2
-      c.add('rockB', hx + Math.cos(a) * 58, hy + Math.sin(a) * 58, { variant: k % 2 })
+      c.add('pillar', hx + Math.cos(a) * 58, hy + Math.sin(a) * 58, { variant: k % 2 })
     }
     // embers lift off the cold hearth
-    c.firefly(hx, hy - 4, 9, C.orange)
+    // the hearth is cold but not dead: an amber glow that wavers like banked coals
+    c.light(hx, hy, { color: C.amber, radius: 52, intensity: 0.7, pulse: 0.15, hz: 0.2, flicker: 0.35 })
+    c.firefly(hx, hy - 4, 9, C.orange, { height: [3, 26], spread: [16, 12] })
     c.firefly(hx + 40, hy - 24, 3, C.amber)
     c.firefly(hx - 30, hy + 36, 3, C.orange)
     c.reserve(hx, hy, 84, true)
@@ -201,7 +203,7 @@ export const elderstone: RegionDef = {
       if (k === 0 || k === 3) continue
       const a = k * 0.17
       const x = hx + Math.cos(a) * 128, y = hy + Math.sin(a) * 128
-      c.place(k % 4 === 0 ? 'rockB' : 'rock', x, y, 0, undefined, { variant: Math.abs(k) % 2 })
+      c.place(k % 4 === 0 ? 'pillar' : 'rock', x, y, 0, undefined, { variant: k % 4 === 0 ? 2 : Math.abs(k) % 2 })
       if (k % 2 === 0) c.place('fern', x + 9, y + 3, 0)
     }
 

@@ -55,7 +55,7 @@ export function banks(c: PlaceCtx) {
     for (const side of [-1, 1] as Side[]) {
       if (c.rng() < 0.62) continue
       const x = streamX(y) + side * (deep + 4 + c.rng() * Math.max(2, half - deep - 8))
-      for (let m = 0; m < 3; m++) put(c, 'tuft', x + (c.rng() - 0.5) * 8, y + (c.rng() - 0.5) * 6)
+      for (let m = 0; m < 3; m++) put(c, m === 0 ? 'reed' : 'tuft', x + (c.rng() - 0.5) * 10, y + (c.rng() - 0.5) * 7)
     }
   }
   // ---- the banks themselves
@@ -66,8 +66,8 @@ export function banks(c: PlaceCtx) {
       if (roll < 0.4) continue
       const x = bankX(y, side, 3 + c.rng() * 9)
       if (roll < 0.74) {
-        // a reed tussock, two sprites tall
-        for (let m = 0; m < 3; m++) put(c, 'tuft', x + (c.rng() - 0.5) * 9, y + (c.rng() - 0.5) * 6)
+        // a tussock with a cattail or two standing out of it
+        for (let m = 0; m < 3; m++) put(c, m === 0 ? 'reed' : 'tuft', x + (c.rng() - 0.5) * 9, y + (c.rng() - 0.5) * 6)
         if (c.rng() < 0.5) put(c, 'tuft', x, y - 4)
       } else if (roll < 0.84) {
         put(c, 'stone', x, y, { variant: c.rng() < 0.5 ? 0 : 1 })

@@ -32,6 +32,7 @@ export const larksward: RegionDef = {
     { mode: 'scatter', prop: 'bush', per10k: 0.12, minSep: 40 }
   ],
   enemies: { maxAlive: 3, respawnS: 20, groupSize: [1, 3], table: { wolf: 0.4, slime: 0.3, goblin: 0.3 }, avoid: [[oak.x, oak.y + 48, 90]] },
+  ambient: [{ kind: 'pollen', count: 34, colors: [C.yellow, C.cream, C.gold] }],
   decorate(c) {
     // The Hare Oak stands on a low rise: concentric rings of lighter turf stepping up to a bare,
     // trodden crown, and a cooler lip of shadow on the south-east foot. Nothing solid within 120 px.
@@ -58,11 +59,8 @@ export const larksward: RegionDef = {
         const [x, y] = c.samplePoint()
         if (c.dNorm(x, y) > 0.9 || Math.hypot(x - oak.x, y - oak.y) < 140) continue
         const rx = 18 + c.rng() * 22, ry = rx * (0.55 + c.rng() * 0.2)
-        c.paint(x, y, rx, ry, (px, py, d) => {
-          if (c.pathDist(px, py) <= 1) return -1
-          if (BAYER4[(px & 3) + (py & 3) * 4]! < Math.max(0, d - 0.45) * 22) return -1
-          return hash2(px, py, seed) < 0.3 ? tone2 : tone
-        })
+        // organic rim and a clumpy two-tone fill (world noise, not a Bayer screen)
+        c.paintSoft(x, y, rx, ry, (px, py) => c.pathDist(px, py) <= 1 ? -1 : c.grain(px, py, seed) < 0.36 ? tone2 : tone, { feather: 0.5, seed })
         for (let k = 0; k < tufts; k++) {
           const a = c.rng() * 6.28, r = Math.sqrt(c.rng())
           c.place('tuft', x + Math.cos(a) * rx * r, y + Math.sin(a) * ry * r, 0)
