@@ -14,12 +14,12 @@ export const owlshush: RegionDef = {
   hidden: true,
   mapColor: C.grey1,
   ground: {
-    tones: [C.greenD, C.green, C.greenL, C.greenL],
-    bias: 0.1,
+    tones: [C.teal, C.green, C.greenL, C.cyan],
+    bias: 0.12,
     sunPools: 1,
-    sunPoolAt: [[shape.cx, shape.cy, 50, 42]],
-    glyphDensity: 0.4,
-    flecks: [[C.white, 0.003], [C.cyan, 0.001]]
+    sunPoolAt: [[shape.cx, shape.cy, 58, 48]],
+    glyphDensity: 0.3,
+    flecks: [[C.white, 0.006], [C.cyan, 0.003], [C.sky, 0.002]]
   },
   propShade: 0,
   props: [
@@ -27,7 +27,7 @@ export const owlshush: RegionDef = {
     // seen from the default camera (a 98 px pine south of an 84 px lawn would cover all of it)
     { mode: 'rimRing', prop: 'pine', spacing: 17, offset: 12, shade: 1, arc: [Math.PI * 0.9, Math.PI * 2.1], gapAt: [[mouth[0], mouth[1], 16]] },
     { mode: 'rimRing', prop: 'bush', spacing: 13, offset: 4, shade: 1, arc: [Math.PI * 0.1, Math.PI * 0.9] },
-    { mode: 'clump', clumpsPer100k: 60, perClump: [4, 7], radius: 10, mix: { flower: 0.6, tuft: 0.4 }, minSep: 0, keepClearOf: [[shape.cx, shape.cy, 24]] }
+    { mode: 'clump', clumpsPer100k: 90, perClump: [4, 7], radius: 10, mix: { flower: 0.7, tuft: 0.3 }, minSep: 0, keepClearOf: [[shape.cx, shape.cy, 20], [mouth[0], mouth[1], 14]] }
   ],
   enemies: { maxAlive: 0, respawnS: 0, groupSize: [0, 0], table: {} },
   decorate(c) {
@@ -37,7 +37,25 @@ export const owlshush: RegionDef = {
     c.add('bush', a[0] + dx * 0.55 - dy / l * 10, a[1] + dy * 0.55 + dx / l * 10, { variant: 2, shade: 1 })
     // keep the Deepwood's trunks off the south side for the same reason
     c.reserve(shape.cx, shape.cy + shape.ry + 46, 62, true)
-    c.firefly(shape.cx, shape.cy, 9)
+    // moonlight: a pale cyan/white stipple pooled on the lawn, brightest round the shrine
+    c.paint(shape.cx, shape.cy, shape.rx - 4, shape.ry - 4, (_x, _y, d) => {
+      const r = c.rng()
+      if (d < 0.55 && r < 0.05) return C.white
+      if (d < 0.85 && r < 0.12 * (1 - d * 0.6)) return C.cyan
+      return -1
+    })
+    // a loose ring of white flowers round the shrine, and a few standing stones inside the wall
+    for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2
+      c.add('flower', shape.cx + Math.cos(a) * 26, shape.cy + Math.sin(a) * 22, { variant: 1 })
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = Math.PI * (0.2 + k * 0.15)
+      c.place('rock', shape.cx + Math.cos(a) * (shape.rx - 8), shape.cy + Math.sin(a) * (shape.ry - 6), 6, { shade: 1 } as never)
+    }
+    c.firefly(shape.cx, shape.cy, 14, C.cyan)
+    c.firefly(shape.cx - 30, shape.cy + 10, 5)
+    c.firefly(shape.cx + 32, shape.cy - 8, 5)
     c.firefly(mouth[0], mouth[1], 3)
   }
 }

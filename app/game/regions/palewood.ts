@@ -1,6 +1,6 @@
 // Palewood: bright birch glade. Pale trunks in tight stands with wide grassy aisles, petals on
 // the ground, flower drifts, almost no bushes so sightlines stay long.
-import { landmark } from '../layout'
+import { LAYOUT, landmark } from '../layout'
 import { C } from '../palette'
 import type { RegionDef } from './types'
 
@@ -11,30 +11,53 @@ export const palewood: RegionDef = {
   name: 'Palewood',
   mapColor: C.greenL,
   ground: {
-    tones: [C.green, C.greenL, C.greenL, C.yellow],
-    bias: 0.15,
-    sunPools: 7,
+    tones: [C.greenL, C.greenL, C.greenL, C.yellow],
+    bias: 0.3,
+    sunPools: 11,
     sunPoolAt: [[knoll.x, knoll.y, 54, 42]],
-    glyphDensity: 0.5,
-    flecks: [[C.cream, 0.0012], [C.white, 0.0008], [C.yellow, 0.0006]]
+    glyphDensity: 0.4,
+    flecks: [[C.cream, 0.003], [C.white, 0.002], [C.yellow, 0.0012]]
   },
   propShade: 0,
   props: [
-    { mode: 'clump', clumpsPer100k: 5.5, perClump: [4, 7], radius: 34, mix: { birch: 0.9, oak: 0.1 }, minSep: 85, treeSep: 17, understory: { fern: 2, tuft: 4, flower: 3 } },
-    { mode: 'scatter', prop: 'birch', per10k: 0.12, minSep: 60 },
-    { mode: 'scatter', prop: 'stump', per10k: 0.12, minSep: 30 },
-    { mode: 'scatter', prop: 'rock', per10k: 0.12, minSep: 30 },
-    { mode: 'clump', clumpsPer100k: 9, perClump: [5, 9], radius: 14, mix: { flower: 0.7, tuft: 0.3 }, minSep: 0 },
-    { mode: 'scatter', prop: 'bush', per10k: 0.1, minSep: 40 }
+    // small stands of 3-5 trunks, far apart: wide light aisles, hero and enemies stay visible
+    { mode: 'clump', clumpsPer100k: 4.2, perClump: [3, 5], radius: 26, mix: { birch: 0.97, oak: 0.03 }, minSep: 100, treeSep: 17, understory: { fern: 1, tuft: 4, flower: 4 }, keepClearOf: [[knoll.x, knoll.y, 70]] },
+    { mode: 'scatter', prop: 'birch', per10k: 0.1, minSep: 70, keepClearOf: [[knoll.x, knoll.y, 70]] },
+    { mode: 'scatter', prop: 'stump', per10k: 0.1, minSep: 30 },
+    { mode: 'scatter', prop: 'rock', per10k: 0.08, minSep: 30 },
+    // flower drifts: big loose beds of white and yellow, with tufts between
+    { mode: 'clump', clumpsPer100k: 16, perClump: [9, 15], radius: 20, mix: { flower: 0.8, tuft: 0.2 }, minSep: 0 },
+    { mode: 'sunPoolBeds', prop: 'flower', bedsPerPool: 2, perBed: 8 }
   ],
   enemies: { maxAlive: 3, respawnS: 18, groupSize: [1, 2], table: { slime: 0.7, goblin: 0.3 } },
   decorate(c) {
-    // Crown Knoll: the Stagcrown shrine in a sun pool ringed with flowers
+    // Crown Knoll: the Stagcrown shrine in a sun pool, ringed with flowers. Inner ring r=30 (spec),
+    // an outer ring of drifts and a scatter of petals so the hill reads as a destination
     for (let k = 0; k < 14; k++) {
       const a = k / 14 * Math.PI * 2
       c.add('flower', knoll.x + Math.cos(a) * 30, knoll.y + Math.sin(a) * 30, { variant: k % 2 })
     }
-    c.reserve(knoll.x, knoll.y, 46, true)
+    for (let k = 0; k < 26; k++) {
+      const a = k / 26 * Math.PI * 2 + 0.12, r = 40 + (k % 3) * 4
+      const x = knoll.x + Math.cos(a) * r, y = knoll.y + Math.sin(a) * r * 0.85
+      if (c.pathDist(x, y) > 12) c.add('flower', x, y, { variant: (k + 1) % 2 })
+    }
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * Math.PI * 2 + 0.3
+      c.place('tuft', knoll.x + Math.cos(a) * 52, knoll.y + Math.sin(a) * 44, 0)
+    }
+    // white birches framing the knoll, wide apart, back (north) side only so the front stays open
+    for (const [dx, dy] of [[-78, -44], [-30, -78], [38, -74], [86, -34]] as [number, number][]) c.place('birch', knoll.x + dx, knoll.y + dy, 20)
+    c.reserve(knoll.x, knoll.y, 62, true)
+    // petal drifts lining the Palewood Trail so the way to the knoll is readable
+    const trail = LAYOUT.paths.find(q => q.id === 'palewood_trail')!.points
+    for (let k = 0; k < 90; k++) {
+      const i = Math.floor(c.rng() * (trail.length - 1)), f = c.rng()
+      const px = trail[i]![0] + (trail[i + 1]![0] - trail[i]![0]) * f, py = trail[i]![1] + (trail[i + 1]![1] - trail[i]![1]) * f
+      const a = c.rng() * 6.28, r = 16 + c.rng() * 18
+      const x = px + Math.cos(a) * r, y = py + Math.sin(a) * r
+      if (c.inside(x, y) && c.pathDist(x, y) > 10) c.place(c.rng() < 0.75 ? 'flower' : 'tuft', x, y, 0)
+    }
     // Three Sisters: three birches in a tight triangle beside the trail, still in dark wood
     const s = landmark('three_sisters')
     for (let k = 0; k < 3; k++) {
