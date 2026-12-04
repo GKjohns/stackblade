@@ -1,5 +1,5 @@
 // Screenshots /anim contact sheets, one PNG per clip.
-// Usage: [WHO=slime|goblin|wolf|treant] [PORT=3191] node scripts/anim.mjs [outdir] [clips,comma] [angles] [scale]
+// Usage: [WHO=slime|goblin|wolf] [PORT=3191] node scripts/anim.mjs [outdir] [clips,comma] [angles] [scale]
 import { BASE, chromium } from './pw.mjs'
 import fs from 'node:fs'
 const out = process.argv[2] || 'verification/anim'

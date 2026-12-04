@@ -195,13 +195,13 @@ const run: Clip = {
 }
 
 // crouch: the 0.38 s telegraph — drops into a bow, hackles and tail up, snarling (6 + 8 + 9)
-const BOW = legs(34, -70, 26, -44, 0, 9)
+const BOW = legs(62, -118, 14, -30, 0, 10)
 const crouch: Clip = {
   name: 'crouch', loop: false,
   frames: [
-    f(pose(legs(20, -40, 16, -30, 0, 7), { root: [-6, 0, 0, 0, -1, 0], chest: [-8, 0, 0], head: [16, 0, 0], jaw: [-10] }, tail(40, 20, 10), ears(30)), 6),
-    f(pose(BOW, { root: [-13, 0, 0, 0, -3, 0], chest: [-12, 0, 0], head: [28, 0, 0], jaw: [-30] }, tail(70, 14, 20), ears(60, 10)), 8),
-    f(pose(BOW, { root: [-15, 0, 5, 0, -4, 0, 1.03, 1, 0.97], chest: [-12, 0, -8], head: [30, 0, 4], jaw: [-36] }, tail(76, -14, 24), ears(66, 14)), 9)
+    f(pose(legs(34, -66, 14, -26, 0, 8), { root: [-10, 0, 0, 0, -1, 0], chest: [-8, 0, 0], head: [20, 0, 0], jaw: [-10] }, tail(40, 20, 10), ears(30)), 6),
+    f(pose(BOW, { root: [-20, 0, 0, 0, -3, 0], chest: [-12, 0, 0], head: [38, 0, 0], jaw: [-30] }, tail(80, 14, 20), ears(60, 10)), 8),
+    f(pose(BOW, { root: [-23, 0, 5, 0, -5, 0, 1.03, 1, 0.97], chest: [-12, 0, -8], head: [40, 0, 4], jaw: [-38] }, tail(86, -14, 24), ears(66, 14)), 9)
   ]
 }
 

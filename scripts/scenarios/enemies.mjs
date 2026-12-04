@@ -11,7 +11,7 @@ export default async (ctx) => {
     const url = await page.evaluate(() => window.__game.renderer.low.toDataURL('image/png'))
     fs.writeFileSync(`${out}/${R}_${name}_native.png`, Buffer.from(url.split(',')[1], 'base64'))
   }
-  const calm = () => page.evaluate(() => { const g = window.__game; g.enemies = []; g.corpses = []; g.waveTimer = 99; g.hero.hp = g.hero.maxHp })
+  const calm = () => page.evaluate(() => { const g = window.__game; g.enemies = []; g.corpses = []; g.waveTimer = 99; g.hero.hp = g.hero.maxHp; g.hc.iframes = 0 })
   const place = (x, y) => page.evaluate(([x, y]) => { const g = window.__game; g.hero.x = x; g.hero.y = y; g.hc.safeX = x; g.hc.safeY = y; g.camX = x; g.camY = y }, [x, y])
   await calm()
   await adv(600)

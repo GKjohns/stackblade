@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Dev-only animation bench: contact sheets (every held frame of every clip of one character at
 // several angles) and a live looping preview on the real stepped cadence.
-// /anim?who=hero|slime|goblin|wolf|treant&clip=run&angles=0,45,135&scale=3
+// /anim?who=hero|slime|goblin|wolf&clip=run&angles=0,45,135&scale=3
 import type { RigBank } from '~/game/rig'
 
 definePageMeta({ layout: false })
 const route = useRoute()
-const WHO = ['hero', 'slime', 'goblin', 'wolf', 'treant']
+const WHO = ['hero', 'slime', 'goblin', 'wolf']
 const who = computed(() => WHO.includes(String(route.query.who)) ? String(route.query.who) : 'hero')
 const only = computed(() => String(route.query.clip || '').split(',').filter(Boolean))
 const angles = computed(() => String(route.query.angles || '0,45,135').split(',').map(Number))

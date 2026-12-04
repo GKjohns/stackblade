@@ -109,22 +109,22 @@ const parts: PartSpec[] = [
         return y > Math.min(hy + 1.5, edge + 2.5) - 1.6 ? EM.gHoodD : EM.gHood
       })
       // face: heavy brow, big slanted lamp eyes, hooked nose, underbite with fangs
-      for (let x = 24; x <= 39; x++) b.paintFront(x, 31, EM.gSkinD)
+      for (let x = 24; x <= 39; x++) b.paintFront(x, 31, x >= 30 && x <= 33 ? EM.gSkinD : EM.ink)
       for (const [ex, s] of [[25, 1], [35, -1]] as [number, number][]) {
         for (let x = ex; x < ex + 4; x++) for (const z of [28, 29, 30]) b.paintFront(x, z, EM.gEye)
         const inner = s > 0 ? ex + 3 : ex
-        b.paintFront(inner, 30, EM.gSkinD) // the brow cuts the inner corner: a glare
+        b.paintFront(inner, 30, EM.ink) // the brow cuts the inner corner: a glare
+        for (let x = ex; x < ex + 4; x++) b.paintFront(x, 27, EM.gSkinD) // socket shadow
         b.paintFront(inner - s, 28, EM.ink)
         b.paintFront(inner - s, 29, EM.ink)
         b.paintFront(inner - 3 * s, 28, EM.gSkin)
       }
-      for (let x = 26; x <= 37; x++) b.paintFront(x, 24, EM.ink)
-      for (const x of [27, 36]) {
-        b.paintFront(x, 24, EM.gBone)
-        b.paintFront(x, 25, EM.gBone)
-        b.paintFront(x, 26, EM.gBone)
+      // a wide grin: ink gum line over a row of teeth, two fangs jutting up from the underbite
+      for (let x = 26; x <= 37; x++) {
+        b.paintFront(x, 25, EM.ink)
+        b.paintFront(x, 24, x % 2 ? EM.gBone : EM.ink)
       }
-      b.paintFront(33, 24, EM.gBone) // snaggle tooth
+      for (const x of [27, 36]) for (const z of [24, 25, 26]) b.paintFront(x, z, EM.gBone)
       b.capsule(C, hy + 6.8, 27.4, C, hy + 10.6, 25.4, 2.2, 1.5, EM.gSkinL)
     }
   },

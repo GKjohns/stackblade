@@ -71,3 +71,37 @@ Still weak
 - Roll frame 2 (inverted) still reads a little tall because of the big head; cape is two rigid boards, so extreme poses look stiff.
 - Two-handed grips are approximate (left hand floats near the hilt). No blink / look-around idle variants.
 - Light on the hero is quantised to 8 camera octants, so it pops once mid camera turn.
+
+## Enemy rigs + native-scale environment pass (2026-12-03)
+Bench: `/anim?who=slime|goblin|wolf` (same contact sheets + live preview as the hero). Sheets: `PORT=3191 scripts/review.sh goblin idle,attack 0,45,180 3 out.png`; in-game: `ROUND=rN PORT=3191 node scripts/shot.mjs verification/enemies enemies`. All scripts take `PORT` / `BASE_URL` now (default 3190).
+
+Decisions
+- **Enemies are rigs** (`slimeRig.ts`, `goblinRig.ts`, `wolfRig.ts`), one `RigBank` each in `enemyAnim.ts` (model LRU 8, sprite LRU 1400). `enemyAnim(actor)` is a pure function of sim state on the game clock, like `heroAnim`; idle phase is offset per actor id so packs never move in unison. `rig.ts` is untouched: the club's dust-coloured smear is a material remap in an `EnemyBank` subclass.
+- **Materials** for enemies and props live in `enemyMats.ts` at ids 128+ (written straight into `MATERIALS`), so `palette.ts` is untouched and ids cannot collide with the gear pass.
+- **Slime** has no skeleton: every clip is scale on the body joint (wide = short), a two-segment cowlick that lags 1-2 frames, face swaps (five face parts, unused ones scaled to zero) and five droplets that only exist in splat/burst frames.
+- **Goblin** attack is ONE clip indexed by state (windup 0-27, swing 27-38, recover 38-71 ticks) so the smear can sweep from the windup peak into the swing. AI timings unchanged.
+- **Wolf** end-on fix is design, not tech: wide face mask with flared cream cheek ruffs, tall ears, shoulders wider than the waist, legs set outside the barrel, tail carried to one side. Ground point sits at the shoulders (not mid-body) so the snout is where the lunge hit lands.
+- **Deaths**: the sim still drops a killed enemy after 0.06 s (waves, separation and kill counts unchanged); `game.corpses` keeps the body for the death clip (render + knockback slide only), then it flickers out.
+- Enemy shadows are pose-accurate projections like the hero's (blob shadows removed). Spawn is a clip (pop / well up / howl) instead of the slice bloom.
+- **Props at native scale** (`props/trees.ts`, `props/ground.ts`, registered in `props/index.ts`): oak 60x60x90, birch 46x46x84, pine 46x46x98 with grooved trunks, limbs and clumped crowns that start above head height; faceted mossy boulders; ringed hollow log; new `stump` and `fern` props. `WORLD_SCALE` is 1 and `big()` is gone.
+- **Clearing thinned**: forest wall spacing 17 → 24, inner oaks 6 → 4, groves 9 → 6 and spread wider, inner bushes 14 → 8, 60 px kept clear round the spawn. Collision radii follow the art (tree 6, bush 8, rock 8, boulder 14, stump 7).
+- **X-ray**: every tall prop now lets any actor behind it show through (3 of 4 pixels, was the hero only at 1 of 2), and a prop standing over the hero also dithers away in a window around him.
+
+Frame budget
+- Slime: idle 8, crouch 3, leap 4 (picked by vz), land 4, hurt 2, death 6, spawn 5 = 32.
+- Goblin: idle 4, walk 8, attack 11 (windup 4 / swing 3 / recover 4), hurt 2, death 6, spawn 4 = 35.
+- Wolf: idle 4, run 6, crouch 3, lunge 3, rest 3, hurt 2, death 5, spawn 4 = 30.
+
+Critique rounds (sheets in `verification/enemies/r1..r3`)
+- R1: slime cowlick stretched into a needle in puddle frames (inverse scale unclamped) → clamped + hidden under 0.3; highlight/bubble speckle read as noise → one fat highlight. Goblin's hood covered the whole face from the game camera and he read tall and thin → hood pushed back to the crown, head/torso widened, head tilted up, club recoloured pale so it separates from the body. Wolf end-on was a column with the tail as a horn → widened, bigger ears and cheeks, tail lowered and swung aside.
+- R2: slime eyes too small → 4x6 with a catch-light; dark rim speckle → base ramp lifted. Goblin face was a flat orange blob → ink brow, socket shadow, toothed grin with two fangs. Club smear a third of the screen → swept from the club head only. Wolf crouch barely differed from standing → deep play-bow, tail straight up.
+- R3: in-game fight, forest edge, ford, 45° rotation; x-ray window verified with the hero under the north and south-west rim.
+
+Regression: feel (coyote 100 → hop, 0 → fall, hit stop off → 0 stops, game over + R), hop (2 coyote hops, rotation), combat (18 stops, 8 impact frames, 6 kills), no console errors, `nuxt typecheck` and `eslint .` clean (the two telegraph lint errors are fixed). Perf ~1.0 ms/frame headless (was ~1.2).
+
+Still weak
+- Fur and jelly shading is the stock normal-quantised ramp, so mid-tones are blotchy on the wolf.
+- Goblin and wolf are as big as the hero at this zoom; six enemies crowd the 288x162 view.
+- No mini-boss. Enemy facing snaps (no turn frames). The wolf's death reads a little like a pelt from above.
+- The south-west rim is a solid wall of canopy when the hero stands right at the arena edge.
+- The old generators in `models.ts` (oak/pine/birch/bush/rock/log/mushrooms/slime/goblin/club/wolf) are now unused.

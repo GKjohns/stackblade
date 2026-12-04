@@ -12,8 +12,6 @@ export const EM = {
   wFur: 160, wFurD: 161, wRuff: 162, wEye: 163, wEar: 164, wPaw: 165,
   // warm club smear
   smW: 170, smC: 171, smT: 172,
-  // treant (mini-boss)
-  tBark: 176, tBarkD: 177, tLeaf: 178, tMoss: 179, tGlow: 180, tWood: 181,
   // forest props
   leaf: 190, leafD: 191, leafY: 192, pine: 193, pineD: 194, bark: 195, barkD: 196, birch: 197, birchD: 198,
   bush: 199, berry: 200, bloom: 201, rock: 202, rockD: 203, moss: 204, lichen: 205, wood: 206, woodD: 207,
@@ -24,7 +22,7 @@ const M = MATERIALS
 // Everything facing the camera is in shade (the sun is NW), so the darkest step of every ramp is
 // a readable shadow colour, never ink.
 M[EM.slime] = { ramp: [C.blue, C.sky, C.sky, C.sky, C.cyan], bias: 0.1 }
-M[EM.slimeD] = { ramp: [C.navy, C.blue, C.blue, C.sky], bias: 0.06 }
+M[EM.slimeD] = { ramp: [C.blue, C.blue, C.blue, C.sky], bias: 0.06 }
 M[EM.slimeL] = { ramp: [C.sky, C.cyan, C.cyan, C.white], bias: 0.12 }
 M[EM.ink] = { ramp: [C.ink], emissive: true }
 M[EM.white] = { ramp: [C.white], emissive: true }
@@ -54,13 +52,6 @@ M[EM.wPaw] = { ramp: [C.grey2, C.grey1, C.cream, C.white], bias: 0.1 }
 M[EM.smW] = { ramp: [C.white], emissive: true }
 M[EM.smC] = { ramp: [C.cream], emissive: true }
 M[EM.smT] = { ramp: [C.tan], emissive: true }
-
-M[EM.tBark] = { ramp: [C.brownD, C.brown, C.brownL, C.skin], bias: 0.1 }
-M[EM.tBarkD] = { ramp: [C.ink, C.brownD, C.brown, C.brownL], bias: 0.06 }
-M[EM.tLeaf] = { ramp: [C.teal, C.greenD, C.green, C.greenL, C.yellow], bias: 0.0 }
-M[EM.tMoss] = { ramp: [C.greenD, C.green, C.greenL, C.yellow], bias: 0.06 }
-M[EM.tGlow] = { ramp: [C.amber], emissive: true }
-M[EM.tWood] = { ramp: [C.brownL, C.skin, C.tan, C.cream], bias: 0.1 }
 
 M[EM.leaf] = { ramp: [C.teal, C.greenD, C.green, C.greenL, C.yellow], bias: -0.1 }
 M[EM.leafD] = { ramp: [C.ink, C.teal, C.greenD, C.green, C.greenL], bias: 0.02 }
