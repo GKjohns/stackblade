@@ -600,7 +600,8 @@ export class Renderer {
       const ex = fx * rc + fy * rs, ey = (-fx * rs + fy * rc) * SQUASH
       for (const g of [2, 1]) {
         if (k < g * 0.12) continue
-        this.blitSprite(sp, sx - ex * g * 9, y - ey * g * 9, g === 2 ? C.blue : C.sky, true, clipY)
+        const glide = hc.rollId >= 0 // Owlwing Mantle: pale feather-light afterimages
+        this.blitSprite(sp, sx - ex * g * 9, y - ey * g * 9, glide ? (g === 2 ? C.grey1 : C.white) : g === 2 ? C.blue : C.sky, true, clipY)
       }
     }
     const flash = a.flashT > 0 ? C.white : a.tintT > 0 ? C.salmon : look.fill

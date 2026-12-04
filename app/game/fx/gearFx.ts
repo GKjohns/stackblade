@@ -252,20 +252,27 @@ export function extras(sc: FxScene, a: FxApi): Extra[] {
         x: px, y: py, bias: 3,
         draw: () => {
           const fr = Math.floor(a.time * 24)
-          for (let u = -hw; u <= hw; u += 0.75) {
-            const e = Math.abs(u) / hw
-            const back = e * e * hw * 0.55
-            const q = a.toScreen(px - fxv * back - fyv * u, py - fyv * back + fxv * u)
-            const hh = (5 + 13 * (1 - e)) * (0.55 + 0.6 * hash2(Math.round(u * 2), fr, 5)) * (kk > 0.8 ? (1 - kk) / 0.2 : 1)
-            const X = Math.round(q.x)
-            for (let d = 0; d <= hh; d++) {
-              const Y = Math.round(q.y) - d
-              const v = d > hh * 0.72 ? f.colors[0] : d > hh * 0.35 ? f.colors[1] : f.colors[2]
-              if (d > hh * 0.5 && ((X + Y + fr) & 1)) continue
-              put(a, X, Y, v)
+          const big = z.r1 > 30
+          // two ranks of flame: a tall bright front and a lower one licking behind it
+          for (const rank of [1, 0]) {
+            for (let u = -hw; u <= hw; u += 0.75) {
+              const e = Math.abs(u) / hw
+              const back = e * e * hw * 0.55 + rank * 7
+              const q = a.toScreen(px - fxv * back - fyv * u, py - fyv * back + fxv * u)
+              const tongue = 0.45 + 0.75 * hash2(Math.round(u / 2.5), fr + rank * 7, 5)
+              const hh = ((big ? 10 : 5) + (big ? 22 : 12) * (1 - e * e)) * tongue * (rank ? 0.55 : 1) * (kk > 0.8 ? (1 - kk) / 0.2 : 1)
+              const X = Math.round(q.x)
+              for (let d = 0; d <= hh; d++) {
+                const Y = Math.round(q.y) - d
+                const t = d / Math.max(1, hh)
+                // white-hot heart low in the front rank, yellow body, red tips that break up
+                const v = rank ? (t > 0.5 ? f.colors[2] : f.colors[1]) : t < 0.3 && e < 0.7 ? C.white : t < 0.62 ? f.colors[0] : t < 0.85 ? f.colors[1] : f.colors[2]
+                if (t > 0.7 && ((X + Y + fr) & 1)) continue
+                put(a, X, Y, v)
+              }
+              // scorch under the flame front
+              if (!rank) shade(a, q.x, q.y + 1, 2)
             }
-            // scorch under the flame front
-            shade(a, q.x, q.y + 1, 2)
           }
         }
       })

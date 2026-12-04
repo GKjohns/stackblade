@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Dev-only animation bench: contact sheets (every held frame of every hero clip at several
 // angles) and a live looping preview on the real stepped cadence.
-// /anim?clip=run&angles=0,45,135&scale=3
+// /anim?clip=run&angles=0,45,135&scale=3&load=29
 import type { RigBank } from '~/game/rig'
 
 definePageMeta({ layout: false })
@@ -28,7 +28,8 @@ function setSheet(name: string, el: unknown) {
 
 onMounted(async () => {
   const [{ heroBank }, { drawClipSheet, drawPreview }] = await Promise.all([import('~/game/heroAnim'), import('~/game/animsheet')])
-  bank = heroBank()
+  // ?load=<weapon | wornGearMask << 2> picks a legendary loadout (e.g. 29 = Rootbreaker + all gear)
+  bank = heroBank(Number(route.query.load || 0))
   const all = [...bank.clips.keys()]
   names.value = only.value.length ? all.filter(n => only.value.includes(n)) : all
   if (!names.value.includes(clip.value)) clip.value = names.value[0] ?? 'idle'

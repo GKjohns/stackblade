@@ -374,8 +374,10 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
             hc.relY = h.y
             legend.cometStart(ctx, h.x, h.y, h.facing)
           }
-          h.vx = fwd.x * 760
-          h.vy = fwd.y * 760
+          // the lunge stops at the water's edge rather than carrying him into the stream
+          const ahead = world.supported(h.x + fwd.x * 760 * dt * 1.5, h.y + fwd.y * 760 * dt * 1.5)
+          h.vx = ahead ? fwd.x * 760 : 0
+          h.vy = ahead ? fwd.y * 760 : 0
           for (const e2 of ctx.enemies) {
             if (e2.dead || e2.spawnT < 1 || e2.lastHitSwing === hc.swingId) continue
             const dx = e2.x - h.x, dy = e2.y - h.y

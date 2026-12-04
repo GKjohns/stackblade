@@ -71,3 +71,27 @@ Still weak
 - Roll frame 2 (inverted) still reads a little tall because of the big head; cape is two rigid boards, so extreme poses look stiff.
 - Two-handed grips are approximate (left hand floats near the hilt). No blink / look-around idle variants.
 - Light on the hero is quantised to 8 camera octants, so it pops once mid camera turn.
+
+## Charge move + legendary weapons, gear, shrines (2026-12-03)
+Spec: `docs/legendary_gear_spec.md`. Captures: `verification/gear/` (regenerate with `scripts/gear_captures.sh`).
+
+Built
+- **Charge**: hold attack past the swing (a press always swings first, so taps and mashing are unchanged; the wind-up pose starts after 0.28 s held). Tiers L1 0.6 s / L2 1.4 s / L3 2.5 s (Feel Lab "Charge time" scales it, "Charge attack" toggles it). Movement at 34% while winding up, a hit or a roll cancels. Releases: L1 heavy cut (3 dmg), L2 spin (4) + shockwave ring (2), L3 per-weapon finisher (8-10) with a 230 ms hit stop, scripted impact frame, pillar, three rings, crater, debris. Aura: ground meter ring that fills toward the next tier, spiralling motes, rising streaks drawn behind and in front of the hero, blade glow + halo, cracks, tier-up snap (`chargeTier`) + flash, at L3 a rune circle, light column, world dim, 0.8x time and a trauma floor.
+- **Weapons** (keys 1-4): Wayfarer's Blade (starter, L3 Skyfall), **Rootbreaker** greatsword (slow wide arcs, 2/2/4 dmg, 95-150 ms stops, finisher erupts roots, L3 Rootquake: a spine of root stacks tears forward), **Moonthorn** spirit spear (twin jabs x2, piercing lunge, L3 Comet Lunge: dash through a line then moonfall beams along the path; stops at the water's edge), **Cinderwake** ember blade (finisher throws a flame wave, L3 Sundering Tide: a wall of flame rolls out). Own smear sheets, spark colours, clip cadence (spear has its own clips).
+- **Gear** (keys 5-7 toggle): **Stagcrown** (antlers + gold circlet; charge 2x faster), **Owlwing Mantle** (white feather cape + shoulders; roll is a glide: 1.35x distance, i-frames throughout, 2 dmg to what it passes), **Harefoot Greaves** (gold greaves with fins; one air hop, composes with coyote hops).
+- **Shrines**: six pedestals (`legend.ts` SHRINE_SPOTS, nudged at runtime to clear grass away from solids), light shaft, spinning item stack, ground sigil, screen-edge chevrons + HUD pips. Walk in to claim. `G` grants everything (demo key); panel has Grant all / Reset.
+- **Claim sequence** (2.3 s, real time; attack/dodge skips after the first): time to 3%, push-in, world dims, item flies to the raised hand, impact frame, cut to the wide shot with the title card, sigil + light column, bottom-to-top assemble (new loadout below a rising scan line), blade to the sky.
+- **Architecture**: one RigBank per loadout (weapon | gear mask << 2), max 5 warm; gear wraps the base part builders (`heroGear.ts`); materials 64-97 (`gearMats.ts`); system in `legend.ts`; all drawing in `fx/gearFx.ts` through a small FxApi the renderer hands out.
+
+Critique rounds
+- R1: aura was 1 px dotted rings and unreadable; dim invisible -> 2 px meter ring, ground glow, streaks split behind/in front, stronger dim. Ding recoloured the ink eyes -> glow only silhouette edges. HUD zoomed with the push-in -> HUD composited separately at 1:1. Hold beat was empty -> sigil, column and rolling rings on real time.
+- R2: Rootbreaker read as a breadstick -> dark bark flats, resin edge, wider leaf swell; Cinderwake's checkered edge was noise -> clean edge + red seam; fire wave lost among its own rings -> two ranks of taller flame with a white heart; comet lunge could dive into the stream -> stops at the bank; glide afterimages now pale.
+- R3: shrines sat under canopies -> clearance 36 px from solids; captures regenerated in the forest and on a cleared stage.
+
+Verified: typecheck clean; feel / hop / combat scenarios pass, no console errors; `gearplay` scenario (no air hop without greaves, L3 at 2.4 s / 1.18 s with the crown, glide damage, charge toggle, mash never releases, keys 1-4). Perf at the new 352x197 buffer: ~2.5 ms/frame plain, ~2.6 with all gear (headless, includes a live wave); the old ~1.2 figure was at 264x148.
+
+Still weak
+- Weapons reuse the sword poses (two-handed grips approximate; the spear rests like a sword). Thrust smears read as short arcs.
+- Greave fins and the gold circlet are small at gameplay scale; weapon icons in the panel are thin.
+- Scripted scenarios can wander into a shrine (a 2.3 s claim mid-test).
+- Not reviewed frame by frame: reduce-flashing variants, claim skip, dying mid-claim. No audio.

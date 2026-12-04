@@ -52,15 +52,15 @@ const rootbreaker: WeaponForm = {
       row(put, 9, 7 * s, 7 * s, GM.leafGlow)
     }
     for (let al = 8; al <= 43; al++) {
-      const hw = al >= 43 ? 0 : al >= 41 ? 1 : al >= 38 ? 2 : al >= 29 ? 3 : 2
+      const hw = al >= 43 ? 0 : al >= 42 ? 1 : al >= 40 ? 2 : al >= 37 ? 3 : al >= 28 ? 4 : 3
       for (let ac = -hw; ac <= hw; ac++) {
         const edge = Math.abs(ac) === hw && hw > 0
-        const vein = ac === 0 && al >= 10 && al <= 39 && al % 7 !== 3
-        const branch = Math.abs(ac) === 1 && al % 7 === 5 && hw >= 2 && al < 38
-        const m = vein || branch ? GM.amberCore : edge ? GM.gold : GM.heartwood
+        const vein = ac === 0 && al >= 10 && al <= 40 && al % 8 !== 3
+        const branch = Math.abs(ac) === 1 && al % 8 === 6 && hw >= 3 && al < 38
+        // dark bark flats, a hard resin edge, the living vein down the middle
+        const m = vein || branch ? GM.amberCore : edge ? GM.gold : Math.abs(ac) === hw - 1 && hw >= 3 ? GM.heartwood : GM.rootBark
         for (const th of [0, 1]) put(al, ac, th, m)
-        // the spine stands proud of the flats
-        if (Math.abs(ac) < hw && hw >= 2) put(al, ac, 2, vein ? GM.amberCore : GM.heartwood)
+        if (Math.abs(ac) < hw - 1) put(al, ac, 2, vein ? GM.amberCore : GM.rootBark)
       }
     }
     // a sprig that never stopped growing
@@ -80,6 +80,7 @@ const moonthorn: WeaponForm = {
     for (let al = -16; al <= 29; al++) {
       const band = al === -10 || al === 8 || al === 20 || al === 27
       row(put, al, 0, 0, band ? GM.moonSteel : al >= -3 && al <= 3 ? MAT.hLeather : GM.moonShaft)
+      if (al > 3 || al < -3) put(al, 0, 2, band ? GM.moonSteel : GM.moonShaft)
     }
     // crescent cradle, horns forward
     for (let ac = -5; ac <= 5; ac++) {
@@ -112,9 +113,10 @@ const cinderwake: WeaponForm = {
     for (let al = 6; al <= 35; al++) {
       const k = (al - 6) / 29
       const c = Math.round(k * k * 4) // the blade sweeps toward the cutting edge
-      const lo = c - 1, hi = al >= 35 ? c : al >= 33 ? c + 1 : al >= 24 ? c + 2 : c + 1
+      const lo = c - 1, hi = al >= 35 ? c : al >= 33 ? c + 1 : al >= 22 ? c + 2 : c + 1
       for (let ac = lo; ac <= hi; ac++) {
-        const m = ac === hi ? (al % 3 === 0 ? GM.emberEdge : GM.emberHot) : ac === lo ? GM.cinderIron : (al + ac) % 4 === 0 ? GM.emberEdge : ac === hi - 1 && al % 2 ? GM.emberCore : GM.cinderIron
+        // banked iron spine, a seam of red heat, a clean live edge
+        const m = ac === hi ? GM.emberHot : ac === hi - 1 ? (hi - lo >= 2 ? GM.emberEdge : GM.emberHot) : ac === lo ? GM.cinderIron : GM.emberCore
         for (const th of [0, 1]) put(al, ac, th, m)
       }
     }

@@ -116,14 +116,15 @@ export class Legend {
         const k = world.kindAt(x + Math.cos(a * Math.PI / 4) * 17, y + Math.sin(a * Math.PI / 4) * 17)
         if (k !== Kind.Grass && k !== Kind.Dirt) return false
       }
-      for (const s of world.solids) if (Math.hypot(s.x - x, s.y - y) < s.r + 22) return false
+      // room for the pedestal and for the hero to be seen beside it (tree canopies overhang their trunks)
+      for (const s of world.solids) if (Math.hypot(s.x - x, s.y - y) < s.r + 36) return false
       for (const s of this.shrines) if (Math.hypot(s.x - x, s.y - y) < 60) return false
       return true
     }
     ITEMS.forEach((item, i) => {
       let [x, y] = SHRINE_SPOTS[i]!
       // nudge outward in a spiral until the pedestal has clear grass around it
-      search: for (let r = 0; r < 80; r += 6) {
+      search: for (let r = 0; r < 130; r += 6) {
         for (let a = 0; a < (r ? 10 : 1); a++) {
           const px = SHRINE_SPOTS[i]![0] + Math.cos(a * Math.PI / 5 + i) * r, py = SHRINE_SPOTS[i]![1] + Math.sin(a * Math.PI / 5 + i) * r
           if (ok(px, py)) {
@@ -457,8 +458,8 @@ export class Legend {
       }
     } else if (w.l3 === 'firewave') {
       this.hazard({ kind: 'burst', x, y, r1: 46, dmg: 7, stopMs: 0 })
-      const hz = this.hazard({ kind: 'wave', x, y, dir: facing, speed: 300, life: 0.85, r0: 26, r1: 54, dmg: 6, stopMs: 70, delay: 0.02 })
-      this.add('wave', x, y, { hz, life: 0.9, colors: col, dir: facing })
+      const hz = this.hazard({ kind: 'wave', x, y, dir: facing, speed: 250, life: 1.0, r0: 30, r1: 58, dmg: 6, stopMs: 70, delay: 0.02 })
+      this.add('wave', x, y, { hz, life: 1.1, colors: col, dir: facing })
     } else {
       this.hazard({ kind: 'burst', x, y, r1: 66, dmg: 8, stopMs: 0 })
     }
