@@ -1,8 +1,9 @@
 // Enemy behaviours: slimes hop at you, goblins wind up a club swing, wolves circle then lunge.
 import { angDiff, makeActor, setState, squash, type Actor, type ActorType } from './actors'
 import type { Ctx } from './ctx'
+import { LAYOUT } from './layout'
 import type { World } from './world'
-import { streamHalf, streamX } from './world'
+import { sideOf, streamHalf, streamX } from './world'
 
 export const ENEMY_STATS: Record<Exclude<ActorType, 'hero'>, { hp: number, r: number }> = {
   slime: { hp: 3, r: 6 },
@@ -19,16 +20,18 @@ export function spawnEnemy(type: Exclude<ActorType, 'hero'>, x: number, y: numbe
   return a
 }
 
-// Crossings enemies are allowed to use (they skip across the stepping stones).
-const CROSSINGS = [302, 176]
+// Crossings enemies may use: fords and bridges have no deep water at all; at stepping stones
+// they skip across the channel.
+const CROSSINGS = LAYOUT.crossings.map(c => c.y)
+const STONE_ROWS = LAYOUT.crossings.filter(c => c.type === 'stepping_stones').map(c => c.y)
+export const NOTICE = 170 // px at which a resident enemy notices the hero
+export const LEASH = 260 // px from its spawn point it will chase
+const CROSS_REACH = 230 // an enemy only detours to a crossing this close (else it holds the bank)
 
-function sideOf(x: number, y: number) {
-  return Math.sign(x - streamX(y))
-}
-
+// Enemies never enter the deep channel (they wade the shallows freely).
 function blockedFor(world: World, x: number, y: number) {
   if (!world.isWater(x, y)) return false
-  for (const cy of CROSSINGS) if (Math.abs(y - cy) < 7) return false
+  for (const cy of STONE_ROWS) if (Math.abs(y - cy) < 7) return false
   return true
 }
 
@@ -43,6 +46,7 @@ function navTarget(e: Actor, tx: number, ty: number) {
       best = cy
     }
   }
+  if (bd > CROSS_REACH) return { x: tx, y: ty }
   const sx = streamX(best), sh = streamHalf(best)
   const side = sideOf(e.x, e.y)
   if (Math.abs(e.y - best) > 5 && Math.abs(e.x - sx) > sh - 2) return { x: sx + side * (sh + 10), y: best }
@@ -65,8 +69,10 @@ function moveToward(ctx: Ctx, e: Actor, tx: number, ty: number, speed: number) {
 function integrate(ctx: Ctx, e: Actor, dt: number) {
   e.kx *= Math.pow(0.85, dt * 60)
   e.ky *= Math.pow(0.85, dt * 60)
-  const nx = e.x + (e.vx + e.kx) * dt, ny = e.y + (e.vy + e.ky) * dt
   const w = ctx.world
+  // shoved into the channel (separation, a wall): climb straight back out toward its own bank
+  if (e.z <= 0 && blockedFor(w, e.x, e.y)) e.x += (sideOf(e.x, e.y) || 1) * 2
+  const nx = e.x + (e.vx + e.kx) * dt, ny = e.y + (e.vy + e.ky) * dt
   if (!blockedFor(w, nx, e.y)) e.x = nx
   if (!blockedFor(w, e.x, ny)) e.y = ny
   w.collide(e, e.r)
@@ -99,7 +105,13 @@ export function updateEnemy(ctx: Ctx, e: Actor, dt: number) {
   }
   const dx = h.x - e.x, dy = h.y - e.y
   const dist = Math.hypot(dx, dy)
-  const heroAlive = h.state !== 'dead'
+  // notice the hero when he comes near; give up once he is past the leash from home
+  if (e.home && e.aggro !== undefined) {
+    if (!e.aggro) {
+      if (!e.enc && dist < NOTICE && h.state !== 'dead') e.aggro = true
+    } else if (!e.enc && Math.hypot(h.x - e.home.x, h.y - e.home.y) > LEASH + 60) e.aggro = false
+  }
+  const heroAlive = h.state !== 'dead' && e.aggro !== false
   const nav = navTarget(e, h.x, h.y)
 
   if (e.type === 'slime') {

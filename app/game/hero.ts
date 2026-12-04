@@ -17,6 +17,10 @@ const GRAV = 700
 const ROLL_T = 0.4
 const ROLL_IFRAMES = 0.22
 export const HURT_IFRAMES = 0.85
+export const DUNK_T = 0.36 // seconds sinking before he is put back on dry ground
+export const DUNK_FADE = 0.3 // fade-in after a dunk
+const WADE = 0.7 // speed in the shallows
+const LAND_GRACE = 5 // px a landing may miss a stepping stone by and still catch it
 export const REST_BLADE = 2.3 // resting blade angle (hit-test bookkeeping only; the rig poses the sword)
 
 // The starter sword's swings (kept for reference; the live set comes from the equipped weapon).
@@ -61,6 +65,10 @@ export interface HeroCtl {
   // --- gear
   airHops: number // air hops used since leaving the ground (Harefoot Greaves)
   rollId: number // swing id of the current glide (Owlwing Mantle)
+  // --- water
+  dunkT: number // game s since a dunk put him back on dry ground (drives the fade-in)
+  dunks: number // times he has fallen in (tests / readouts)
+  wadeT: number // splash-ring timer while wading
   // --- claim sequence (driven by the legend system on real time)
   claimClip: string
   claimTick: number
@@ -71,7 +79,7 @@ export function makeHeroCtl(x: number, y: number): HeroCtl {
     combo: -1, swingId: 0, grace: 0, iframes: 0, rollDir: { x: 0, y: 1 }, lastSupported: 0, safeX: x, safeY: y,
     bladeAngle: REST_BLADE, bladePrev: REST_BLADE, landT: 1, coyoteHops: 0, bufferedActions: 0, airMoveX: 0, airMoveY: 0,
     holdT: 0, chargeT: 0, tier: 0, tierT: 9, relTier: 0, relFired: 0, relX: x, relY: y, releases: [0, 0, 0],
-    airHops: 0, rollId: -1, claimClip: 'claim', claimTick: 0
+    airHops: 0, rollId: -1, dunkT: 9, dunks: 0, wadeT: 0, claimClip: 'claim', claimTick: 0
   }
 }
 
@@ -98,6 +106,7 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
   hc.grace = Math.max(0, hc.grace - dt)
   hc.landT += dt
   hc.tierT += dt
+  hc.dunkT += dt
   if (h.state === 'dead') return
   if (h.state === 'claim') {
     // the claim sequence owns him (legend.ts, real time)
@@ -116,7 +125,8 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
   const supported = world.supported(h.x, h.y)
   if (grounded && supported) {
     hc.lastSupported = ctx.time
-    if (!world.isWater(h.x, h.y) || world.onStone(h.x, h.y)) {
+    // the spot a dunk puts him back on: dry ground, a stone or a bridge deck (never the shallows)
+    if (world.dry(h.x, h.y)) {
       hc.safeX = h.x
       hc.safeY = h.y
     }
@@ -127,16 +137,25 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
   // --- falling into the stream ---
   if (h.state === 'fall') {
     h.z -= 26 * dt
-    if (h.stateT > 0.5) {
+    if (h.stateT > DUNK_T) {
+      // a dunk, not a death: half a heart (never the last one), back on the last dry footing,
+      // facing the water he fell into
+      const fx = h.x, fy = h.y
       h.x = hc.safeX
       h.y = hc.safeY
       h.z = 0
       h.vz = 0
-      h.hp -= 1
+      h.vx = h.vy = h.kx = h.ky = 0
+      h.hp = Math.max(1, h.hp - 1)
       hc.iframes = HURT_IFRAMES
-      setState(h, h.hp <= 0 ? 'dead' : 'idle')
-      ctx.fx.dust(h.x, h.y, 5)
-      ctx.debug('SPLASH -1', C.cyan)
+      if (Math.hypot(fx - h.x, fy - h.y) > 1) h.facing = Math.atan2(fy - h.y, fx - h.x)
+      hc.dunkT = 0
+      hc.dunks++
+      hc.lastSupported = ctx.time
+      setState(h, 'idle')
+      ctx.fx.splash(h.x, h.y, 7)
+      ctx.fx.ring(h.x, h.y, C.white, 0.3, 10)
+      ctx.debug('DUNKED - HALF A HEART', C.cyan)
     }
     return
   }
@@ -496,6 +515,10 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
         hc.airMoveX += (moveW.x * RUN * 1.1 - hc.airMoveX) * Math.min(1, dt * 4)
         hc.airMoveY += (moveW.y * RUN * 1.1 - hc.airMoveY) * Math.min(1, dt * 4)
         h.facing = Math.atan2(moveW.y, moveW.x)
+      } else {
+        // let go to drop short: without input the hop bleeds its drift (so a hop can be any length)
+        hc.airMoveX *= Math.exp(-5 * dt)
+        hc.airMoveY *= Math.exp(-5 * dt)
       }
       h.vx = hc.airMoveX
       h.vy = hc.airMoveY
@@ -505,6 +528,8 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
       if (h.z <= 0) {
         h.z = 0
         h.vz = 0
+        // landing grace: a hop that comes down a few px shy of a stepping stone still catches it
+        if (!world.supported(h.x, h.y)) world.catchStone(h, LAND_GRACE)
         if (world.supported(h.x, h.y)) {
           hc.lastSupported = ctx.time
           hc.landT = 0
@@ -532,7 +557,17 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
   // integrate
   h.kx *= Math.pow(0.85, dt * 60)
   h.ky *= Math.pow(0.85, dt * 60)
-  h.x += (h.vx + h.kx) * dt
-  h.y += (h.vy + h.ky) * dt
+  // wading: the shallows slow his feet (not a roll, a hop or a release) and ring as he goes
+  let wade = 1
+  if (h.z <= 0 && h.state !== 'roll' && h.state !== 'release' && h.state !== 'hop' && world.isShallow(h.x, h.y) && !world.onStone(h.x, h.y)) {
+    wade = WADE
+    hc.wadeT -= dt
+    if (hc.wadeT <= 0 && Math.hypot(h.vx, h.vy) > 12) {
+      hc.wadeT = 0.25
+      if (s.particles) ctx.fx.ring(h.x, h.y, C.white, 0.34, 8)
+    }
+  }
+  h.x += (h.vx * wade + h.kx) * dt
+  h.y += (h.vy * wade + h.ky) * dt
   world.collide(h, h.r)
 }

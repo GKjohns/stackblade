@@ -10,9 +10,22 @@ import { GEAR, ITEMS, loadoutKey, WEAPONS, type GearSnapshot, type ItemDef, type
 import { setHeroLoadout } from './heroAnim'
 import { C } from './palette'
 import { PK } from './particles'
-import { ARENA_R, CX, CY, Kind, type World } from './world'
+import { LAYOUT } from './layout'
+import { Kind, type World } from './world'
 
-export interface Shrine { item: ItemDef, x: number, y: number, claimed: boolean, phase: number }
+export interface Shrine {
+  item: ItemDef
+  x: number
+  y: number
+  claimed: boolean
+  phase: number
+  hidden: boolean // tucked away: no chevron until discovered
+  discovered: boolean // the hero has been within DISCOVER_R of it (always true for plain shrines)
+  seen: boolean // has been on screen: shows on the minimap
+  sealed: boolean // guarded: cannot be claimed until its encounter is cleared
+}
+export const DISCOVER_R = 110 // px: a hidden shrine earns its chevron once the hero has been this close
+export const CHEVRON_R = 520 // px: chevrons only point at shrines this near
 
 export type FxKind = 'ring' | 'pillar' | 'crater' | 'spike' | 'wave' | 'beam' | 'trail' | 'burst' | 'flash' | 'glint'
 export interface Fx {
@@ -65,14 +78,6 @@ export const CLAIM = { rise: 0.42, flash: 0.56, equip: 1.45, sweep: 0.42, end: 2
 export const CARD_LIFE = 3.0
 export const EQUIP_SWEEP = 0.4 // bottom-to-top assemble on any loadout change
 
-const SHRINE_SPOTS: [number, number][] = [
-  [292, 398], // Rootbreaker: a few steps west of where he wakes
-  [306, 292], // Stagcrown: north-west
-  [372, 334], // Harefoot Greaves: by the path, before the ford
-  [512, 312], // Moonthorn: straight across the ford
-  [588, 262], // Owlwing Mantle: north-east
-  [566, 414] // Cinderwake: south-east
-]
 export const SHRINE_R = 10
 
 const ease = (k: number) => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k)
@@ -109,24 +114,24 @@ export class Legend {
   colors(): [number, number, number] { return this.weapon().colors }
 
   // ------------------------------------------------------------ shrines
+  // Shrine positions come from the layout JSON, matched by legendary id. Props are planted
+  // around them (the engine reserves the ground), so the nudge is a few px at most and the
+  // island shrine never leaves its island.
   private placeShrines(world: World) {
     const ok = (x: number, y: number) => {
-      if (Math.hypot(x - CX, y - CY) > ARENA_R - 26) return false
       for (let a = 0; a < 8; a++) {
-        const k = world.kindAt(x + Math.cos(a * Math.PI / 4) * 17, y + Math.sin(a * Math.PI / 4) * 17)
-        if (k !== Kind.Grass && k !== Kind.Dirt) return false
+        const k = world.kindAt(x + Math.cos(a * Math.PI / 4) * 13, y + Math.sin(a * Math.PI / 4) * 13)
+        if (k !== Kind.Grass && k !== Kind.Dirt && k !== Kind.Bank) return false
       }
-      // room for the pedestal and for the hero to be seen beside it (tree canopies overhang their trunks)
-      for (const s of world.solids) if (Math.hypot(s.x - x, s.y - y) < s.r + 36) return false
-      for (const s of this.shrines) if (Math.hypot(s.x - x, s.y - y) < 60) return false
-      return true
+      return !world.solidNear(x, y, 20)
     }
     ITEMS.forEach((item, i) => {
-      let [x, y] = SHRINE_SPOTS[i]!
-      // nudge outward in a spiral until the pedestal has clear grass around it
-      search: for (let r = 0; r < 130; r += 6) {
-        for (let a = 0; a < (r ? 10 : 1); a++) {
-          const px = SHRINE_SPOTS[i]![0] + Math.cos(a * Math.PI / 5 + i) * r, py = SHRINE_SPOTS[i]![1] + Math.sin(a * Math.PI / 5 + i) * r
+      const L = LAYOUT.shrines.find(s => s.legendary === item.id)
+      if (!L) throw new Error(`no shrine for ${item.id} in world_layout.json`)
+      let x = L.x, y = L.y
+      search: for (let r = 0; r <= 12; r += 4) {
+        for (let a = 0; a < (r ? 8 : 1); a++) {
+          const px = L.x + Math.cos(a * Math.PI / 4 + i) * r, py = L.y + Math.sin(a * Math.PI / 4 + i) * r
           if (ok(px, py)) {
             x = Math.round(px)
             y = Math.round(py)
@@ -134,9 +139,9 @@ export class Legend {
           }
         }
       }
-      this.shrines.push({ item, x, y, claimed: false, phase: i * 1.7 })
+      this.shrines.push({ item, x, y, claimed: false, phase: i * 1.7, hidden: L.hidden, discovered: !L.hidden, seen: false, sealed: L.guarded })
     })
-    for (const s of this.shrines) world.solids.push({ x: s.x, y: s.y, r: SHRINE_R })
+    for (const s of this.shrines) world.addSolid({ x: s.x, y: s.y, r: SHRINE_R })
   }
 
   // ------------------------------------------------------------ loadout
@@ -349,10 +354,16 @@ export class Legend {
     }
     this.hazards = this.hazards.filter(z => z.delay > 0 || (z.kind === 'burst' ? z.t === 0 : z.t < z.life))
 
+    // what he has found: a hidden shrine is discovered up close, any shrine is seen on screen
+    for (const s of this.shrines) {
+      const d = Math.hypot(s.x - h.x, s.y - h.y)
+      if (d < DISCOVER_R) s.discovered = true
+      if (d < (s.hidden ? DISCOVER_R : 190)) s.seen = true
+    }
     // walk into a shrine to claim it
     if (!this.claim && (h.state === 'idle' || h.state === 'run' || h.state === 'charge') && h.z <= 0) {
       for (const s of this.shrines) {
-        if (!s.claimed && Math.hypot(s.x - h.x, s.y - h.y) < SHRINE_R + h.r + 4.5) {
+        if (!s.claimed && !s.sealed && Math.hypot(s.x - h.x, s.y - h.y) < SHRINE_R + h.r + 4.5) {
           this.startClaim(ctx, s)
           break
         }

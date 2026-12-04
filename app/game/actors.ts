@@ -30,6 +30,12 @@ export interface Actor extends Flashable {
   tx: number // AI target scratch
   ty: number
   timer: number
+  // --- open-world population (spawner.ts); unset on test spawns, which always hunt
+  home?: { x: number, y: number } // where it spawned: the leash centre
+  region?: number // region index it belongs to
+  aggro?: boolean // false = has not noticed the hero yet (or lost him past the leash)
+  enc?: boolean // part of a scripted encounter (never despawns on distance)
+  gone?: boolean // dropped silently by the spawner (no corpse)
 }
 
 let nextId = 1

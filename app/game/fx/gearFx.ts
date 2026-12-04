@@ -9,7 +9,7 @@ import { GEAR, ITEMS, TIER_AT, WEAPONS } from '../gear'
 import type { HeroCtl } from '../hero'
 import { GLINTS, ITEM_BUCKETS, itemSprite, rootSpikeModel, shrineModel } from '../heroGear'
 import { GM } from '../gearMats'
-import { CARD_LIFE, CLAIM, EQUIP_SWEEP, type Legend, type Shrine } from '../legend'
+import { CARD_LIFE, CHEVRON_R, CLAIM, EQUIP_SWEEP, type Legend, type Shrine } from '../legend'
 import { C, DARKER, LIGHTER, OUTLINE, TRANSPARENT } from '../palette'
 import type { CFrame, RigBank } from '../rig'
 import { BAYER4, hash2 } from '../rng'
@@ -156,6 +156,11 @@ function drawShrine(a: FxApi, s: Shrine, sx: number, sy: number, rt: number) {
   const e = a.baker.get(s.claimed ? 'shrine_off' : `shrine_${s.item.id}`, a.bucket, 0)
   a.blitProp(e.sprite, sx, sy)
   if (s.claimed) return
+  if (s.sealed) {
+    // guarded: the item hangs still and dark in the bowl, no shaft of light
+    a.blit(itemSprite(s.item.id, itemSpin(s.phase)), sx, sy - 25)
+    return
+  }
   const col = s.item.colors
   // soft shaft of light off the bowl, the item turning in it
   pillar(a, sx, sy - 21, 8, col, 0.8, rt * 0.5, { top: sy - 21 - 96, soft: true, noWhite: true })
@@ -314,6 +319,12 @@ export function ground(sc: FxScene, a: FxApi) {
     const q = a.toScreen(s.x, s.y)
     if (q.x < -40 || q.x > a.W + 40 || q.y < -30 || q.y > a.H + 30) continue
     const pulse = 0.5 + 0.5 * Math.sin(rt * 2 + s.phase)
+    if (s.sealed) {
+      // a locked sigil: still, red
+      ring(a, q.x, q.y, 22, 1, [C.crimson, C.crimson, C.crimson], { dash: 12 })
+      ring(a, q.x, q.y, 27, 1, [C.red, C.red, C.red], { dash: 6 })
+      continue
+    }
     ring(a, q.x, q.y, 22 + pulse * 1.5, 1, [s.item.colors[1], s.item.colors[1], s.item.colors[2]], { dash: 12, rot: rt * 0.5 })
     ring(a, q.x, q.y, 27, 1, [s.item.colors[2], s.item.colors[2], s.item.colors[2]], { dash: 20, rot: -rt * 0.3, fade: 0.5 })
   }
@@ -758,7 +769,8 @@ export function hud(sc: FxScene, a: FxApi) {
   const claimBusy = !!L.claim
   if (!claimBusy && !L.card) {
     for (const s of L.shrines) {
-      if (s.claimed) continue
+      // only shrines he could know about: found (or never hidden), and not half a world away
+      if (s.claimed || !s.discovered || Math.hypot(s.x - sc.hero.x, s.y - sc.hero.y) > CHEVRON_R) continue
       const q = a.toScreen(s.x, s.y)
       const off = q.x < 8 || q.x > W - 8 || q.y < 30 || q.y > H - 4
       const col = s.item.colors
