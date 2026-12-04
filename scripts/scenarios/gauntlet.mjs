@@ -17,8 +17,7 @@ export default async (ctx) => {
   // 2. mid-combat: wave 3 roster placed in a ring around the hero, then fight
   await page.evaluate(() => {
     const g = window.__game
-    g.wave = 2
-    g.spawnWave()
+    g.spawnPack(['slime', 'goblin', 'slime', 'goblin'])
     const h = g.hero
     g.enemies.forEach((e, i) => {
       const a = i / g.enemies.length * Math.PI * 2 + 0.4
@@ -46,7 +45,7 @@ export default async (ctx) => {
     await adv(250)
   }
   // 3. camera rotated, near the ford
-  await page.evaluate(() => { const g = window.__game; g.enemies = []; g.waveTimer = 99 })
+  await page.evaluate(() => { const g = window.__game; g.enemies = []; g.spawner.paused = true })
   const sx = 448 + 26 * Math.sin(302 / 74) + 10 * Math.sin(302 / 23 + 1.3)
   await walkTo(ctx, sx - 40, 318, 4, 5000)
   await tap(ctx, 'rotR')

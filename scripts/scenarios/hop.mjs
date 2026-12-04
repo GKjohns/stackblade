@@ -1,9 +1,10 @@
-import { walkTo, tap } from './lib.mjs'
-// Walk to the main ford (stones near y=302), hop stone to stone pressing late (coyote), rotate camera.
+import { tap, toBank, calm } from './lib.mjs'
+// Wade in off the west bank, hop the deep channel pressing late (coyote), rotate the camera.
 export default async (ctx) => {
   const { adv, state, canvasShot } = ctx
-  const sx = 448 + 26 * Math.sin(302 / 74) + 10 * Math.sin(302 / 23 + 1.3)
-  await walkTo(ctx, sx - 44, 301, 3)
+  await calm(ctx)
+  await toBank(ctx)
+  await adv(300)
   await canvasShot('h01_bank')
   let s
   await ctx.key('right', true)

@@ -2,7 +2,7 @@ import { walkTo, tap, toCam, setMove } from './lib.mjs'
 // Jump to wave 3 (wolves + goblins + slimes), fight, capture telegraphs, hits and a kill.
 export default async (ctx) => {
   const { adv, state, key, canvasShot, page } = ctx
-  await page.evaluate(() => { const g = window.__game; g.wave = 2; g.spawnWave() })
+  await page.evaluate(() => { const g = window.__game; g.spawnPack(['slime', 'goblin', 'slime', 'goblin']) })
   await adv(900)
   await canvasShot('s01_wave3')
   let shots = 0

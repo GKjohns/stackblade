@@ -5,16 +5,16 @@ export default async (ctx) => {
   const { adv, state, key, canvasShot, page } = ctx
   const w = Number(process.env.WEAPON || 0)
   const tag = process.env.TAG || `w${w}`
-  const calm = () => page.evaluate(() => { const g = window.__game; g.enemies = []; g.waveTimer = 99; g.hero.hp = g.hero.maxHp })
+  const calm = () => page.evaluate(() => { const g = window.__game; g.enemies = []; g.spawner.paused = true; g.hero.hp = g.hero.maxHp })
   await calm()
   await page.evaluate((w) => {
     const g = window.__game
     if (w > 0) { g.legend.grantAll(); g.legend.equipWeapon(w); g.legend.toggleGear(0); g.legend.toggleGear(1); g.legend.toggleGear(2) }
     g.legend.equipT = 9
     // open ground south of the spawn, facing east
-    const [x, y] = [348, 424]
+    const [x, y] = [640, 1090]
     // a clear stage: these are effect studies, the stopgap forest hides the hero's feet here
-    if (!window.__keepProps) g.world.props = g.world.props.filter(p => Math.hypot(p.x - x, p.y - y) > 105 || p.type === 'tuft' || p.type === 'flower')
+    if (!window.__keepProps) g.world.clearProps(x, y, 105)
     g.hero.x = x; g.hero.y = y; g.camX = x; g.camY = y; g.hc.safeX = x; g.hc.safeY = y
   }, w)
   await setMove(key, 0.7, 0.7); await adv(60); await setMove(key, 0, 0)

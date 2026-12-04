@@ -4,10 +4,10 @@ export default async (ctx) => {
   const { adv, state, key, canvasShot, page } = ctx
   const tag = process.env.TAG || 'gp'
   const stage = () => page.evaluate(() => {
-    const g = window.__game, x = 340, y = 505 // open ground well away from every shrine
-    g.world.props = g.world.props.filter(p => Math.hypot(p.x - x, p.y - y) > 125 || p.type === 'tuft' || p.type === 'flower')
+    const g = window.__game, x = 640, y = 1090 // open ground well away from every shrine
+    g.world.clearProps(x, y, 125)
     g.hero.x = x; g.hero.y = y; g.camX = x; g.camY = y; g.hc.safeX = x; g.hc.safeY = y; g.hero.z = 0; g.hero.state = 'idle'
-    g.enemies = []; g.waveTimer = 99; g.hero.hp = g.hero.maxHp; g.legend.equipT = 9
+    g.enemies = []; g.spawner.paused = true; g.hero.hp = g.hero.maxHp; g.legend.equipT = 9
   })
   await stage()
   // 1. no greaves: a second hop press in the air does nothing
@@ -43,11 +43,11 @@ export default async (ctx) => {
   await adv(900)
   // 4. mantle: glide through a pack
   await stage()
-  await page.evaluate(() => { const g = window.__game; g.wave = 0; g.waveTimer = 0 })
+  await page.evaluate(() => { const g = window.__game; g.spawner.paused = true; g.spawnPack(['slime', 'slime', 'slime']) })
   await adv(1400)
   await page.evaluate(() => {
     const g = window.__game, h = g.hero
-    g.waveTimer = 99; g.hurtHero = () => {}
+    g.spawner.paused = true; g.hurtHero = () => {}
     g.enemies.forEach((e, i) => { e.x = h.x - 26 - i * 16; e.y = h.y + (i % 2 ? 5 : -5); e.hp = 9; e.spawnT = 1; e.state = 'idle'; e.stunT = 5 })
   })
   await setMove(key, -1, 0); await adv(32)

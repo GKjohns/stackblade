@@ -9,8 +9,8 @@ export default async (ctx) => {
   const tag = process.env.TAG || sh.item
   await page.evaluate(([x, y, clear, pre]) => {
     const g = window.__game
-    g.enemies = []; g.waveTimer = 99
-    if (clear) g.world.props = g.world.props.filter(p => Math.hypot(p.x - x, p.y - y) > 110 || p.type === 'tuft' || p.type === 'flower')
+    g.enemies = []; g.spawner.paused = true
+    if (clear) g.world.clearProps(x, y, 110)
     for (const k of pre) { const s2 = g.legend.shrines[k]; g.legend.claimed.add(s2.item.id); s2.claimed = true; if (s2.item.kind === 'weapon') g.legend.equipWeapon(s2.item.index); else g.legend.toggleGear(s2.item.index) }
     g.legend.equipT = 9
     g.hero.x = x - 48; g.hero.y = y + 8; g.camX = x - 30; g.camY = y + 8; g.hc.safeX = g.hero.x; g.hc.safeY = g.hero.y

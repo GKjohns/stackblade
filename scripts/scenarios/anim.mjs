@@ -2,7 +2,7 @@ import { walkTo, tap, setMove, toCam } from './lib.mjs'
 // In-game animation captures: idle, run, the 3-hit combo's smear frames, roll, hop over the stream.
 export default async (ctx) => {
   const { adv, state, key, canvasShot, page } = ctx
-  const calm = () => page.evaluate(() => { const g = window.__game; g.enemies = []; g.waveTimer = 99; g.hero.hp = g.hero.maxHp })
+  const calm = () => page.evaluate(() => { const g = window.__game; g.enemies = []; g.spawner.paused = true; g.hero.hp = g.hero.maxHp })
   await calm()
   await adv(400)
   await key('down', true); await adv(16); await key('down', false); await adv(500)
@@ -16,10 +16,10 @@ export default async (ctx) => {
   const s0 = await state()
   await page.evaluate(([x, y]) => {
     const g = window.__game
-    g.wave = 0; g.waveTimer = 0
+    g.spawner.paused = true; g.spawnPack(['slime', 'slime', 'slime'])
   }, [s0.hero.x, s0.hero.y])
   await adv(1300)
-  await page.evaluate(() => { const g = window.__game; g.waveTimer = 99; for (const e of g.enemies) { e.hp = 9; e.maxHp = 9 } })
+  await page.evaluate(() => { const g = window.__game; g.spawner.paused = true; for (const e of g.enemies) { e.hp = 9; e.maxHp = 9 } })
   let s = await state()
   const e = s.enemies.sort((a, b) => Math.hypot(a.x - s.hero.x, a.y - s.hero.y) - Math.hypot(b.x - s.hero.x, b.y - s.hero.y))[0]
   if (e) {

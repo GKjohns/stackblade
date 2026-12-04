@@ -29,3 +29,21 @@ export async function tap(ctx, k, ms = 16) {
   await ctx.adv(ms)
   await ctx.key(k, false)
 }
+
+// A dry spot on the west bank at world row y (default: a plain stretch with a deep channel and no
+// crossing), plus the river there. Teleports the hero onto it.
+export async function toBank(ctx, y = 900) {
+  const r = await ctx.page.evaluate((y) => {
+    const g = window.__game
+    const sx = g.river.x(y), half = g.river.half(y), deep = g.river.deep(y)
+    g.teleport(`${Math.round(sx - half - 14)},${y}`)
+    g.hero.facing = 0
+    return { sx, half, deep, x: g.hero.x, y: g.hero.y }
+  }, y)
+  await ctx.adv(50)
+  return r
+}
+// Quiet world for a scripted test: no ambient spawns, nothing alive, full health.
+export const calm = ctx => ctx.page.evaluate(() => { const g = window.__game; g.spawner.paused = true; g.enemies = []; g.corpses = []; g.hero.hp = g.hero.maxHp; g.hc.iframes = 0 })
+// An open stage in the Waking Glade, well away from every shrine.
+export const STAGE = [640, 1090]

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 export default async (ctx) => {
   const { page, adv, out } = ctx
   const R = process.env.ROUND || 'r00'
-  await page.evaluate(() => { const g = window.__game; g.waveTimer = 99 })
+  await page.evaluate(() => { const g = window.__game; g.spawner.paused = true })
   await walkTo(ctx, 384 - 215, 384 + 120, 6, 9000)
   await adv(600)
   await page.locator('canvas').screenshot({ path: `${out}/${R}_edge.png` })

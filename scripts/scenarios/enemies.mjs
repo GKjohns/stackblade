@@ -11,7 +11,7 @@ export default async (ctx) => {
     const url = await page.evaluate(() => window.__game.renderer.low.toDataURL('image/png'))
     fs.writeFileSync(`${out}/${R}_${name}_native.png`, Buffer.from(url.split(',')[1], 'base64'))
   }
-  const calm = () => page.evaluate(() => { const g = window.__game; g.enemies = []; g.corpses = []; g.waveTimer = 99; g.hero.hp = g.hero.maxHp; g.hc.iframes = 0 })
+  const calm = () => page.evaluate(() => { const g = window.__game; g.enemies = []; g.corpses = []; g.spawner.paused = true; g.hero.hp = g.hero.maxHp; g.hc.iframes = 0 })
   const place = (x, y) => page.evaluate(([x, y]) => { const g = window.__game; g.hero.x = x; g.hero.y = y; g.hc.safeX = x; g.hc.safeY = y; g.camX = x; g.camY = y }, [x, y])
   await calm()
   await adv(600)
@@ -19,8 +19,7 @@ export default async (ctx) => {
   // staged fight: two of each around the hero, invulnerable hero so the poses play out
   await page.evaluate(() => {
     const g = window.__game
-    g.wave = 4
-    g.spawnWave()
+    g.spawnPack(['slime', 'goblin', 'wolf', 'slime', 'goblin', 'wolf'])
     const h = g.hero
     const types = ['slime', 'goblin', 'wolf', 'slime', 'goblin', 'wolf']
     g.enemies.length = Math.min(g.enemies.length, 6)
@@ -32,7 +31,7 @@ export default async (ctx) => {
       e.y = h.y + Math.sin(a) * (40 + (i % 2) * 12)
       e.hp = e.maxHp = 9
     })
-    g.waveTimer = 99
+    g.spawner.paused = true
   })
   await adv(250)
   await both('spawn')
@@ -57,15 +56,14 @@ export default async (ctx) => {
   await both('deaths_b')
   await calm()
   // forest edge: the hero under the canopy on the north rim
-  await place(384, 384 - 250)
+  await place(505, 800) // Palewood Trail, under the Deepwood's eaves
   await adv(500)
   await both('edge_north')
-  await place(384 - 180, 384 + 170)
+  await place(340, 1110) // the glade's south-west rim
   await adv(500)
   await both('edge_southwest')
   // the ford
-  const sx = 448 + 26 * Math.sin(302 / 74) + 10 * Math.sin(302 / 23 + 1.3)
-  await place(sx - 46, 306)
+  await page.evaluate(() => window.teleport('broadford'))
   await adv(500)
   await both('ford')
   await tap(ctx, 'rotR')

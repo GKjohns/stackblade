@@ -9,15 +9,15 @@ export default async (ctx) => {
     g.legend.grantAll(); g.legend.equipWeapon(w)
     for (let i = 0; i < 3; i++) if (!(gear & (1 << i))) g.legend.toggleGear(i)
     g.legend.equipT = 9
-    g.world.props = g.world.props.filter(p => Math.hypot(p.x - x, p.y - y) > 125 || p.type === 'tuft' || p.type === 'flower')
+    g.world.clearProps(x, y, 125)
     g.hero.x = x - 30; g.hero.y = y; g.camX = x; g.camY = y; g.hc.safeX = x; g.hc.safeY = y
-    g.enemies = []; g.wave = 0; g.waveTimer = 0
+    g.enemies = []; g.spawner.paused = true; g.spawnPack(['slime', 'slime', 'slime'])
     g.hurtHero = () => {} // dummies only: nothing interrupts the study
   }, [w, gear])
   await adv(1400)
   const dummies = (hp) => page.evaluate((hp) => {
     const g = window.__game, h = g.hero
-    g.waveTimer = 99
+    g.spawner.paused = true
     g.enemies.forEach((e, i) => { e.x = h.x + 30 + i * 30; e.y = h.y + (i % 2 ? 9 : -7); e.hp = hp; e.maxHp = hp; e.spawnT = 1; e.state = 'idle'; e.stateT = 0; e.stunT = 5; e.kx = e.ky = 0 })
     h.hp = h.maxHp
   }, hp)

@@ -1,9 +1,10 @@
 import { walkTo, tap, toCam, setMove } from './lib.mjs'
 export default async (ctx) => {
   const { adv, state, key, canvasShot, page } = ctx
+  await page.evaluate(() => { const g = window.__game; g.spawner.paused = true; g.spawnPack(['slime', 'slime', 'slime']) })
   await adv(1800)
   let s = await state()
-  console.log('wave', s.wave, s.enemies)
+  console.log('pack', s.enemies)
   await canvasShot('c01_wave')
   // chase nearest enemy and swing
   let shots = 0
