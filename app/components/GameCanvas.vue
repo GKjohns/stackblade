@@ -4,7 +4,8 @@ import type { Game } from '~/game/game'
 import type { GearSnapshot } from '~/game/gear'
 
 const props = defineProps<{ settings: FeelSettings }>()
-const emit = defineEmits<{ gear: [snapshot: GearSnapshot] }>()
+type Targets = ReturnType<Game['teleportTargets']>
+const emit = defineEmits<{ gear: [snapshot: GearSnapshot], targets: [targets: Targets] }>()
 const wrap = ref<HTMLDivElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const ready = ref(false)
@@ -32,6 +33,9 @@ onMounted(async () => {
     if (game) game.manual = false
   }
   w.__game = game
+  // dev teleport: a region id, a legendary id (its shrine), a crossing id, 'start' or 'x,y'
+  w.teleport = (id: string) => game?.teleport(id)
+  emit('targets', game.teleportTargets())
   game.legend.onChange = s => emit('gear', s)
   emit('gear', game.legend.snapshot())
   game.start()
@@ -54,7 +58,8 @@ defineExpose({
   equipWeapon: (i: number) => game?.legend.equipWeapon(i),
   toggleGear: (i: number) => game?.legend.toggleGear(i),
   grantAll: () => game?.legend.grantAll(),
-  resetGear: () => game?.legend.resetAll()
+  resetGear: () => game?.legend.resetAll(),
+  teleport: (id: string) => game?.teleport(id)
 })
 
 function focusGame() {
@@ -77,7 +82,7 @@ function focusGame() {
       v-if="!ready"
       class="absolute inset-0 grid place-items-center font-pixel text-xs text-gold"
     >
-      FORGING THE FOREST…
+      GROWING THE RUNNEL WOOD…
     </div>
   </div>
 </template>

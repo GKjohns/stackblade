@@ -12,7 +12,9 @@ import { PK, type Particle } from './particles'
 import { BAYER4, hash2, vnoise } from './rng'
 import { registerProps } from './props'
 import { SQUASH, type Sprite } from './stack'
-import { Kind, WORLD, type Prop, type World } from './world'
+import { Kind, WORLD_H, WORLD_W, type Prop, type World } from './world'
+import { DUNK_FADE } from './hero'
+import { drawNavHud, MiniMap, type NavState } from './hud'
 import type { Feel, FeelSettings } from './feel'
 import type { DamageNumber, DebugPop } from './ctx'
 import * as GFX from './fx/gearFx'
@@ -43,8 +45,8 @@ export interface Scene {
   pops: DebugPop[]
   feel: Feel
   s: FeelSettings
-  wave: number
   kills: number
+  nav?: NavState // region toast, explored regions (hud.ts)
   banner: { text: string, t: number } | null
   over: boolean
   overT: number
@@ -168,18 +170,21 @@ export class Renderer {
       const q = toScreen(ex.x, ex.y)
       list.push({ kind: DRAW_EXTRA, ry: q.ry + ex.bias, sx: q.x, sy: q.y, extra: ex })
     }
+    // props come from the spatial hash: only the cells the view can touch
     const R2 = 330 * 330
-    for (const p of sc.world.props) {
+    sc.world.propGrid.each(view.cx, view.cy, 330, (p) => {
       const dx = p.x - view.cx, dy = p.y - view.cy
-      if (dx * dx + dy * dy > R2) continue
+      if (dx * dx + dy * dy > R2) return
       const q = toScreen(p.x, p.y)
-      if (q.x < -60 || q.x > W + 60 || q.y < -40 || q.y > H + 130) continue
-      list.push({ kind: DRAW_PROP, ry: q.ry, sx: q.x, sy: q.y, prop: p })
-    }
+      if (q.x < -60 || q.x > W + 60 || q.y < -40 || q.y > H + 130) return
+      // flat props (bridge decks) lie on the ground: under every actor, whatever the angle
+      list.push({ kind: DRAW_PROP, ry: p.flat ? q.ry - 4000 : q.ry, sx: q.x, sy: q.y, prop: p })
+    })
     const actors = [sc.hero, ...sc.enemies.filter(e => !e.dead), ...(sc.corpses ?? [])]
     for (const a of actors) {
       const q = toScreen(a.x, a.y)
-      list.push({ kind: DRAW_ACTOR, ry: q.ry + 0.5, sx: q.x, sy: q.y, actor: a })
+      // standing on a bridge deck lifts him by its height
+      list.push({ kind: DRAW_ACTOR, ry: q.ry + 0.5, sx: q.x, sy: q.y - sc.world.deckLift(a.x, a.y), actor: a })
     }
     list.sort((a, b) => a.ry - b.ry)
 
@@ -240,6 +245,7 @@ export class Renderer {
 
     // ---- ambient motes, particles + numbers
     this.drawMotes(view, toScreen)
+    this.drawFireflies(sc.world, view, toScreen)
     this.drawParticles(sc.particles, toScreen)
     if (sc.s.damageNumbers) {
       for (const n of sc.numbers) {
@@ -278,6 +284,8 @@ export class Renderer {
   }
 
   private fxApi: GFX.FxApi | null = null
+  private mini: MiniMap | null = null
+  private miniFor: World | null = null
 
   private overlapsHero(sp: Sprite, sx: number, sy: number) {
     const x0 = Math.round(sx - sp.ax), y0 = Math.round(sy - sp.ay)
@@ -319,11 +327,12 @@ export class Renderer {
         const xi = Math.floor(wx), yi = Math.floor(wy)
         const i = row + X
         let v: number
-        if (xi < 0 || yi < 0 || xi >= WORLD || yi >= WORLD) {
+        if (xi < 0 || yi < 0 || xi >= WORLD_W || yi >= WORLD_H) {
           v = hash2(xi >> 1, yi >> 1, 5) < 0.5 ? C.teal : C.ink
         } else {
-          const gi = yi * WORLD + xi
-          if (K[gi] === Kind.Water) {
+          const gi = yi * WORLD_W + xi
+          const kd = K[gi]!
+          if (kd === Kind.Water || kd >= Kind.Shallow) {
             // depth bands with a narrow (~1px) world-anchored dither seam: no wide stripes to shimmer
             const b = BAYER4[(xi & 3) + (yi & 3) * 4]!
             const d = DEP[gi]! + (b - 7.5) * 2.2
@@ -340,6 +349,12 @@ export class Renderer {
             if (r > 244 && d >= 10) v = v === C.navy ? C.blue : d > 50 ? C.sky : C.cyan
             if (r > 253 && d < 120 && !shade) v = C.white
             if (d < 6 && r > 200 && !shade) v = C.white
+            if (kd === Kind.Shallow) {
+              // the shallows read as wadeable: paler, the bed showing through, a pebble here and there
+              if (v === C.sky && d < 18 && b < 6) v = C.cyan
+              const hp = hash2(xi, yi, 91)
+              if (hp < 0.014) v = hp < 0.006 ? C.grey1 : C.tan
+            } else if (kd >= Kind.Bridge) v = v === C.cyan || v === C.white ? C.blue : v === C.sky ? C.blue : C.navy // under a deck
           } else {
             v = G[gi]!
           }
@@ -534,7 +549,10 @@ export class Renderer {
       }
     }
     const flash = a.flashT > 0 ? C.white : a.tintT > 0 ? C.salmon : look.fill
-    const blink = hc.iframes > 0 && a.state !== 'roll' && a.state !== 'claim' && a.state !== 'release' && Math.floor(view.realTime * 20) % 2 === 0
+    // fresh out of the water he fades back in (a steady dither), then the usual i-frame blink
+    const blink = hc.dunkT < DUNK_FADE
+      ? a.state !== 'fall'
+      : hc.iframes > 0 && a.state !== 'roll' && a.state !== 'claim' && a.state !== 'release' && Math.floor(view.realTime * 20) % 2 === 0
     if (look.equipFrom >= 0) {
       // gear assembling bottom-to-top: the new loadout below the scan line, the old one above it
       const cut = Math.round(y - look.cut * 66)
@@ -593,6 +611,31 @@ export class Renderer {
       ly[i] = 1
       if (tw > 0.85) {
         id[i - 1] = id[i + 1] = id[i - W] = id[i + W] = C.gold
+      }
+    }
+  }
+
+  // Fireflies: small drifts that hang where a region put them (hints toward hidden places,
+  // the Lantern Pine's crown). Render-side only, like the motes.
+  private drawFireflies(world: World, view: View, toScreen: (x: number, y: number) => { x: number, y: number }) {
+    const id = this.idx, ly = this.layer
+    const t = view.time
+    for (let f = 0; f < world.fireflies.length; f++) {
+      const ff = world.fireflies[f]!
+      if (Math.abs(ff.x - view.cx) > 300 || Math.abs(ff.y - view.cy) > 300) continue
+      for (let k = 0; k < ff.n; k++) {
+        const s = f * 13 + k
+        const tw = Math.sin(t * (1.1 + hash2(s, 1, 55) * 1.2) + s * 2.1)
+        if (tw < -0.25) continue
+        const wx = ff.x + Math.sin(t * 0.5 + s * 1.7) * 13 + (hash2(s, 2, 55) - 0.5) * 22
+        const wy = ff.y + Math.cos(t * 0.37 + s * 2.3) * 10 + (hash2(s, 3, 55) - 0.5) * 18
+        const q = toScreen(wx, wy)
+        const X = Math.round(q.x), Y = Math.round(q.y - 10 - hash2(s, 4, 55) * 30 - Math.sin(t * 0.9 + s) * 4)
+        if (X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1) continue
+        const i = Y * W + X
+        id[i] = tw > 0.5 ? C.white : ff.color
+        ly[i] = 1
+        if (tw > 0.75) id[i - 1] = id[i + 1] = id[i - W] = id[i + W] = ff.color === C.cyan ? C.sky : C.gold
       }
     }
   }
@@ -656,30 +699,38 @@ export class Renderer {
     const u = this.ui
     // hearts
     const heart = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000']
-    for (let i = 0; i < sc.hero.maxHp; i++) {
-      const full = i < sc.hero.hp
+    // hp is stored in half hearts: a heart is full, half (its left lobe) or empty
+    for (let i = 0; i < sc.hero.maxHp / 2; i++) {
+      const fill = sc.hero.hp - i * 2
+      const full = fill >= 1
       const bx = 6 + i * 9, by = 6
       for (let y = -1; y <= 6; y++) {
         for (let x = -1; x <= 7; x++) {
           const on = (yy: number, xx: number) => heart[yy]?.[xx] === '1'
           const X = bx + x, Y = by + y
           if (on(y, x)) {
-            let v = full ? C.red : C.navy
-            if (full && (y === 1 && (x === 1 || x === 2))) v = C.salmon
-            if (full && y >= 3) v = C.crimson
-            if (!full && y <= 1) v = C.grey4
+            const lit = full && (fill >= 2 || x <= 3)
+            let v = lit ? C.red : C.navy
+            if (lit && (y === 1 && (x === 1 || x === 2))) v = C.salmon
+            if (lit && y >= 3) v = C.crimson
+            if (!lit && y <= 1) v = C.grey4
             u[Y * W + X] = v
           } else if (on(y - 1, x) || on(y + 1, x) || on(y, x - 1) || on(y, x + 1)) u[Y * W + X] = C.ink
         }
       }
     }
-    const right = `WAVE ${sc.wave}   KILLS ${sc.kills}`
-    drawText(u, W, H, right, W - 6 - textWidth(right), 7, C.cream, C.ink)
+    if (sc.nav) {
+      if (this.miniFor !== sc.world) {
+        this.mini = new MiniMap(sc.world)
+        this.miniFor = sc.world
+      }
+      drawNavHud(u, W, H, { world: sc.world, map: this.mini!, nav: sc.nav, legend: sc.legend, hero: sc.hero, cam: view.angle, realTime: view.realTime, kills: sc.kills, slow: sc.feel.s.slowMo })
+    }
     if (sc.banner && sc.banner.t < 1.8) {
       const k = sc.banner.t
       const tw = textWidth(sc.banner.text, 2)
       const slide = k < 0.2 ? (1 - k / 0.2) * 20 : 0
-      if (!(k > 1.5 && Math.floor(k * 16) % 2)) drawText(u, W, H, sc.banner.text, W / 2 - tw / 2 - slide, 34, C.gold, C.ink, 2)
+      if (!(k > 1.5 && Math.floor(k * 16) % 2)) drawText(u, W, H, sc.banner.text, W / 2 - tw / 2 - slide, 66, C.gold, C.ink, 2)
     }
     let py = H - 12
     for (const p of sc.pops) {
@@ -690,14 +741,14 @@ export class Renderer {
     if (sc.over && sc.overT > 0.5) {
       const t1 = 'FALLEN'
       drawText(u, W, H, t1, W / 2 - textWidth(t1, 4) / 2, H / 2 - 24, C.red, C.ink, 4)
-      const t2 = `WAVE ${sc.wave}  -  ${sc.kills} FOES`
+      const t2 = `${sc.kills} FOES FELLED`
       drawText(u, W, H, t2, W / 2 - textWidth(t2) / 2, H / 2 + 4, C.cream, C.ink)
       if (Math.floor(view.realTime * 2) % 2 === 0) {
         const t3 = 'PRESS R TO RISE AGAIN'
         drawText(u, W, H, t3, W / 2 - textWidth(t3) / 2, H / 2 + 18, C.gold, C.ink)
       }
     }
-    if (sc.feel.s.slowMo) drawText(u, W, H, 'SLOW 0.25X', W - 6 - textWidth('SLOW 0.25X'), 16, C.cyan, C.ink)
+    if (!sc.nav && sc.feel.s.slowMo) drawText(u, W, H, 'SLOW 0.25X', W - 6 - textWidth('SLOW 0.25X'), 16, C.cyan, C.ink)
   }
 
   // Light shafts: soft diagonal bands of warm light falling from the north-west canopy gaps,
