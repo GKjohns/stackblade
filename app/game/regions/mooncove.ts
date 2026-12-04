@@ -5,6 +5,8 @@ import { C } from '../palette'
 import type { RegionDef } from './types'
 
 const eyot = LAYOUT.river.islands[0]!
+// the bank's east end, where the first stone sits: a pool of 'moonlight' on the grass
+const eyotShore: [number, number] = [LAYOUT.stones[0]!.x - 34, LAYOUT.stones[0]!.y + 2]
 
 export const mooncove: RegionDef = {
   id: 'mooncove',
@@ -12,21 +14,28 @@ export const mooncove: RegionDef = {
   hidden: true,
   mapColor: C.sky,
   ground: {
-    tones: [C.teal, C.greenD, C.green, C.green],
-    bias: -0.05,
-    sunPools: 0,
+    tones: [C.teal, C.greenD, C.green, C.greenL],
+    bias: 0.02,
+    sunPools: 1,
+    sunPoolAt: [[eyotShore[0], eyotShore[1], 46, 26]],
     glyphDensity: 0.3,
-    flecks: [[C.cyan, 0.0015], [C.plum, 0.001]]
+    flecks: [[C.cyan, 0.003], [C.white, 0.001], [C.plum, 0.001]]
   },
   propShade: 1,
   props: [
-    { mode: 'scatter', prop: 'shroom', per10k: 6, minSep: 8 },
     { mode: 'scatter', prop: 'fern', per10k: 5, minSep: 7 },
-    { mode: 'scatter', prop: 'rock', per10k: 1, minSep: 24 }
+    { mode: 'scatter', prop: 'rock', per10k: 0.8, minSep: 24 }
   ],
   enemies: { maxAlive: 0, respawnS: 0, groupSize: [0, 0], table: {} },
   decorate(c) {
-    // the mushrooms glow: a few cyan motes hang over the bank
+    // glowing mushrooms: pale caps in little crescents along the shoreline path to the stones,
+    // each with cyan motes above; a lit moss ledge on the shore marks the first hop
+    const L = (id: string) => LAYOUT.stones.find(k => k.id === id)!
+    const s1 = L('eyot_1')
+    c.paint(eyotShore[0] + 10, eyotShore[1], 26, 12, (x, y, d, cur) => d > 0.8 ? -1 : (x + y) & 1 ? C.greenL : C.cyan === cur ? -1 : C.green)
+    for (const [dx, dy, v] of [[-52, -14, 1], [-44, -17, 1], [-62, 4, 1], [-30, -20, 1], [-20, 14, 1], [-8, -16, 1], [-24, 6, 1]] as const) c.add('shroom', s1.x + dx, s1.y + dy, { variant: v, shade: 0 })
+    for (const [dx, dy] of [[-44, -22], [-14, -20], [-58, 0]] as const) c.firefly(s1.x + dx, s1.y + dy, 3, C.cyan)
+    c.firefly(s1.x - 20, s1.y + 4, 2, C.white)
     if (c.shape) {
       // keep the Deepwood's trunks off the south side, or their height covers the whole strip
       for (const k of [-0.6, 0, 0.6]) c.reserve(c.shape.cx + k * c.shape.rx, c.shape.cy + c.shape.ry + 44, 52, true)
