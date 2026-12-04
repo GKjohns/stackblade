@@ -87,6 +87,40 @@ export class VoxelBuilder {
     }
   }
 
+  // capsule from p0 to p1 with radius lerped r0 → r1 (limbs, spikes); fn may return a material or 0
+  capsule(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r0: number, r1: number,
+    m: number | ((x: number, y: number, z: number, t: number) => number)) {
+    const R = Math.max(r0, r1)
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0
+    const L2 = dx * dx + dy * dy + dz * dz || 1
+    for (let z = Math.floor(Math.min(z0, z1) - R); z <= Math.ceil(Math.max(z0, z1) + R); z++) {
+      for (let y = Math.floor(Math.min(y0, y1) - R); y <= Math.ceil(Math.max(y0, y1) + R); y++) {
+        for (let x = Math.floor(Math.min(x0, x1) - R); x <= Math.ceil(Math.max(x0, x1) + R); x++) {
+          let t = ((x - x0) * dx + (y - y0) * dy + (z - z0) * dz) / L2
+          t = t < 0 ? 0 : t > 1 ? 1 : t
+          const ex = x - x0 - dx * t, ey = y - y0 - dy * t, ez = z - z0 - dz * t
+          const r = r0 + (r1 - r0) * t
+          if (ex * ex + ey * ey + ez * ez <= r * r) {
+            const mm = typeof m === 'number' ? m : m(x, y, z, t)
+            if (mm) this.set(x, y, z, mm)
+          }
+        }
+      }
+    }
+  }
+
+  // highest-y (front-most) filled voxel in the column (x, z); -1 if empty
+  front(x: number, z: number) {
+    for (let y = this.h - 1; y >= 0; y--) if (this.mat[this.idx(x, y, z)]) return y
+    return -1
+  }
+
+  // paint the front-most voxel of column (x, z)
+  paintFront(x: number, z: number, m: number) {
+    const y = this.front(x, z)
+    if (y >= 0) this.mat[this.idx(x, y, z)] = m
+  }
+
   // Random tone jitter on a material so large surfaces cluster rather than band
   speckle(m: number, seed: number, chance = 0.18) {
     for (let i = 0; i < this.mat.length; i++) {
@@ -153,4 +187,33 @@ export function finalize(name: string, w: number, h: number, n: number, mat: Uin
     px: px ?? (w - 1) * 0.5,
     py: py ?? (h - 1) * 0.5
   }
+}
+
+// Nearest-neighbour resample of a whole model (voxels + baked normals/occlusion) by factor k.
+// Renders stay pixel-crisp (the stack rasterizer samples per screen pixel); features get blockier.
+export function scaleModel(m: VoxelModel, k: number): VoxelModel {
+  if (k === 1) return m
+  const w = Math.round(m.w * k), h = Math.round(m.h * k), n = Math.round(m.n * k)
+  const N = w * h * n
+  const out: VoxelModel = {
+    name: m.name, w, h, n, mat: new Uint8Array(N), nx: new Float32Array(N), ny: new Float32Array(N), nz: new Float32Array(N),
+    occ: new Float32Array(N), jit: new Int8Array(N), px: (m.px + 0.5) * k - 0.5, py: (m.py + 0.5) * k - 0.5
+  }
+  for (let z = 0; z < n; z++) {
+    const sz = Math.min(m.n - 1, Math.floor((z + 0.5) / k))
+    for (let y = 0; y < h; y++) {
+      const sy = Math.min(m.h - 1, Math.floor((y + 0.5) / k))
+      for (let x = 0; x < w; x++) {
+        const sx = Math.min(m.w - 1, Math.floor((x + 0.5) / k))
+        const si = (sz * m.h + sy) * m.w + sx, di = (z * h + y) * w + x
+        out.mat[di] = m.mat[si]!
+        out.nx[di] = m.nx[si]!
+        out.ny[di] = m.ny[si]!
+        out.nz[di] = m.nz[si]!
+        out.occ[di] = m.occ[si]!
+        out.jit[di] = m.jit[si]!
+      }
+    }
+  }
+  return out
 }

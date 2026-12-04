@@ -2,7 +2,7 @@
 // voxel volume (symmetric (w-1)/2 centres, Math.round sampling), z-buffers by world height so
 // sub-stacks (a sword hinged at the hand) composite correctly, then outlines the finished
 // stack ONCE.
-import { MATERIALS, OUTLINE, TRANSPARENT } from './palette'
+import { LIGHTER, MATERIALS, OUTLINE, TRANSPARENT } from './palette'
 import type { VoxelModel } from './voxel'
 
 export const SQUASH = 0.75
@@ -217,4 +217,16 @@ export function bakeShadow(m: VoxelModel, angle: number, sunX: number, sunY: num
     }
   }
   return { w, h, m: out, ax, ay }
+}
+
+// Sky rim: the top silhouette edge of an actor catches the light (one step lighter), which
+// separates heads and shoulders from busy ground. Only true silhouette edges (outline above,
+// empty space above that), so eyes and inner lines don't trigger it.
+export function rimLight(sc: Scratch) {
+  const w = sc.w, px = sc.px
+  for (let i = w * 2; i < px.length; i++) {
+    const v = px[i]!
+    if (v === TRANSPARENT || v === OUTLINE) continue
+    if (px[i - w] === OUTLINE && px[i - 2 * w] === TRANSPARENT) px[i] = LIGHTER[v]!
+  }
 }
