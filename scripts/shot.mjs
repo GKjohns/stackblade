@@ -1,5 +1,5 @@
 // Load the game, drive scripted input via advanceTime, screenshot. Usage: node scripts/shot.mjs <outdir> [scenario]
-import { chromium } from './pw.mjs'
+import { BASE, chromium } from './pw.mjs'
 import fs from 'node:fs'
 const out = process.argv[2] || 'verification'
 const scenario = process.argv[3] || 'basic'
@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, dev
 const errs = []
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()) })
 page.on('pageerror', e => errs.push('pageerror: ' + String(e)))
-await page.goto('http://localhost:3190/')
+await page.goto(`${BASE}/`)
 await page.waitForFunction(() => typeof window.advanceTime === 'function', null, { timeout: 60000 })
 const adv = ms => page.evaluate(m => window.advanceTime(m), ms)
 const state = () => page.evaluate(() => JSON.parse(window.render_game_to_text()))
