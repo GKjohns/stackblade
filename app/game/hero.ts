@@ -4,13 +4,15 @@ import { angDiff, setState, squash, type Actor } from './actors'
 import type { Ctx } from './ctx'
 import { C } from './palette'
 
+const RUN_FPS = 12
+
 export const RUN = 82
 const HOP_V = 150
 const GRAV = 700
 const ROLL_T = 0.4
 const ROLL_IFRAMES = 0.22
 export const HURT_IFRAMES = 0.85
-export const REST_BLADE = 2.3 // sword held low, trailing behind the sword hand
+export const REST_BLADE = 2.3 // resting blade angle (hit-test bookkeeping only; the rig poses the sword)
 
 export interface Swing {
   dmg: number
@@ -25,9 +27,11 @@ export interface Swing {
 }
 
 export const SWINGS: Swing[] = [
-  { dmg: 1, from: -1.7, to: 1.5, windup: 0.05, active: 0.09, recover: 0.16, reach: 26, lunge: 70, big: false },
-  { dmg: 1, from: 1.6, to: -1.6, windup: 0.05, active: 0.09, recover: 0.16, reach: 26, lunge: 70, big: false },
-  { dmg: 2, from: -2.7, to: 2.7, windup: 0.1, active: 0.14, recover: 0.26, reach: 30, lunge: 120, big: true }
+  // 1: horizontal slash right → left, 2: rising backhand left → right, 3: leaping overhead chop.
+  // Timings are unchanged from the pre-rig build; the clips in heroAnim.ts are cut to them.
+  { dmg: 1, from: 1.7, to: -1.5, windup: 0.05, active: 0.09, recover: 0.16, reach: 30, lunge: 70, big: false },
+  { dmg: 1, from: -1.6, to: 1.6, windup: 0.05, active: 0.09, recover: 0.16, reach: 30, lunge: 70, big: false },
+  { dmg: 2, from: -1.2, to: 1.2, windup: 0.1, active: 0.14, recover: 0.26, reach: 36, lunge: 120, big: true }
 ]
 
 export interface HeroCtl {
@@ -41,7 +45,7 @@ export interface HeroCtl {
   safeY: number
   bladeAngle: number // current blade angle relative to facing
   bladePrev: number
-  smear: { a0: number, a1: number, t: number, big: boolean }[]
+  landT: number // game s since the last hop landed (drives the land squash frames)
   coyoteHops: number
   bufferedActions: number
   airMoveX: number
@@ -51,7 +55,7 @@ export interface HeroCtl {
 export function makeHeroCtl(x: number, y: number): HeroCtl {
   return {
     combo: -1, swingId: 0, grace: 0, iframes: 0, rollDir: { x: 0, y: 1 }, lastSupported: 0, safeX: x, safeY: y,
-    bladeAngle: REST_BLADE, bladePrev: REST_BLADE, smear: [], coyoteHops: 0, bufferedActions: 0, airMoveX: 0, airMoveY: 0
+    bladeAngle: REST_BLADE, bladePrev: REST_BLADE, landT: 1, coyoteHops: 0, bufferedActions: 0, airMoveX: 0, airMoveY: 0
   }
 }
 
@@ -74,8 +78,7 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
   h.sqT += dt
   hc.iframes = Math.max(0, hc.iframes - dt)
   hc.grace = Math.max(0, hc.grace - dt)
-  for (const sm of hc.smear) sm.t += dt
-  hc.smear = hc.smear.filter(sm => sm.t < 0.05)
+  hc.landT += dt
   if (h.state === 'dead') return
 
   const ax = input.axis()
@@ -199,9 +202,10 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
         h.vy = moveW.y * RUN
         h.facing = Math.atan2(moveW.y, moveW.x)
         if (h.state !== 'run') setState(h, 'run')
+        // h.walk counts run frames (12 fps); feet strike on frames 0 and 4 of the 8-frame cycle
         const before = Math.floor(h.walk)
-        h.walk += dt * 8
-        if (Math.floor(h.walk) !== before && Math.floor(h.walk) % 2 === 0 && ctx.rng() < 0.6) ctx.fx.dust(h.x, h.y, 1, 0.4)
+        h.walk += dt * RUN_FPS
+        if (Math.floor(h.walk) !== before && Math.floor(h.walk) % 4 === 0 && ctx.rng() < 0.6) ctx.fx.dust(h.x, h.y, 1, 0.4)
       } else {
         h.vx *= Math.exp(-20 * dt)
         h.vy *= Math.exp(-20 * dt)
@@ -226,7 +230,6 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
         hc.bladeAngle = sw2.from + (sw2.to - sw2.from) * e
         h.vx = fwd.x * sw2.lunge * (1 - k)
         h.vy = fwd.y * sw2.lunge * (1 - k)
-        if (s.smear) hc.smear.push({ a0: hc.bladePrev, a1: hc.bladeAngle, t: 0, big: sw2.big })
         // hit test against the swept arc
         const lo = Math.min(sw2.from, hc.bladeAngle) - 0.35, hi = Math.max(sw2.from, hc.bladeAngle) + 0.35
         for (const e2 of ctx.enemies) {
@@ -277,6 +280,7 @@ export function updateHero(ctx: Ctx, h: Actor, hc: HeroCtl, dt: number, onHit: (
         h.vz = 0
         if (world.supported(h.x, h.y)) {
           hc.lastSupported = ctx.time
+          hc.landT = 0
           squash(h, 1)
           ctx.fx.dust(h.x, h.y, 4, 0.7)
           ctx.feel.feedback('small', { x: h.x, y: h.y, z: 0 }, { trauma: 0.06 })

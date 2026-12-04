@@ -95,6 +95,7 @@ export class Game implements Ctx {
       this.last = ts
       if (!this.manual) this.step(dt)
       this.renderer.baker.drain(3)
+      this.renderer.heroBank.drain(2.5)
       this.render()
       this.raf = requestAnimationFrame(tick)
     }

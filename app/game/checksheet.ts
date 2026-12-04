@@ -1,5 +1,6 @@
 // Stack check sheet: every model at an 8-angle sweep, 1:1 tiles upscaled with nearest filtering.
 import * as M from './models'
+import { heroBank } from './heroAnim'
 import { camLight } from './bake'
 import { cropSprite, makeScratch, outline, renderPart, SQUASH } from './stack'
 import { PAL_RGB, TRANSPARENT } from './palette'
@@ -9,13 +10,13 @@ export function allModels(): VoxelModel[] {
   return [
     M.oakTree(0), M.oakTree(1), M.birchTree(1), M.pineTree(0), M.bush(0), M.rock(0), M.rock(1, true), M.steppingStone(0),
     M.grassTuft(0), M.grassTuft(1, 1), M.mushrooms(0), M.log(0),
-    M.hero(0), M.hero(1), M.sword(), M.slime(0), M.goblin(0), M.club(), M.wolf(0), M.wolf(1, 2)
+    heroBank().model(heroBank().at('rest', 0)), heroBank().model(heroBank().at('idle', 0)), M.slime(0), M.goblin(0), M.club(), M.wolf(0), M.wolf(1, 2)
   ]
 }
 
 export function drawCheckSheet(canvas: HTMLCanvasElement, scale = 3) {
   const models = allModels()
-  const cell = 84
+  const cell = 96
   const cols = 8
   canvas.width = cols * cell * scale + 140
   canvas.height = models.length * cell * scale

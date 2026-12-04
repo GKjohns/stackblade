@@ -42,7 +42,7 @@ const controls = [
 
       <p class="max-w-3xl text-sm leading-relaxed text-muted">
         Everything you see is sprite-stacked from voxel volumes generated in code and drawn into a
-        384×216 palette-indexed buffer (Endesga 32). Toggle the feel features on the right and swing at
+        288×162 palette-indexed buffer (Endesga 32). Toggle the feel features on the right and swing at
         a slime with each one on and off. Walk off a stream bank and press hop late to feel coyote time;
         mash attack during a swing to feel the input buffer.
       </p>
